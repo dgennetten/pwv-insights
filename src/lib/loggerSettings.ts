@@ -30,7 +30,7 @@ const DEFAULTS: LoggerSettings = {
   waypointMode: 'distance',
   waypointDistanceMi: 0.1,
   waypointTimeMin: 10,
-  wakeLockEnabled: false,
+  wakeLockEnabled: true,
   waypointVibrate: false,
   waypointPace: false,
   waypointPaceFormat: 'min-per-mi',
