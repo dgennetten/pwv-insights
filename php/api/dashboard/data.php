@@ -1510,8 +1510,10 @@ function membersByAge(PDO $db, ?string $s, ?string $e): array {
 
 function members(PDO $db): array {
   $rmPid = reportMemberPersonIdColumn($db);
+  // Also list Active (OrgStatusID 1) PWV members who have no patrols yet (new members, newly
+  // absorbed Nordic Rangers); inactive/deceased people still need patrols to appear.
   $stmt = $db->prepare("
-    SELECT m.PersonID, m.FirstName, m.LastName,
+    SELECT m.PersonID, m.FirstName, m.LastName, mg.OrgStatusID,
            CONCAT(m.FirstName,' ',m.LastName) AS fullName,
            COUNT(DISTINCT rm.ReportID) AS patrols
     FROM t_member m
@@ -1520,8 +1522,8 @@ function members(PDO $db): array {
     LEFT JOIN t_report r ON r.ReportID = rm.ReportID AND r.GroupID = " . PWV_GROUP . "
       AND (r.IsDraft IS NULL OR r.IsDraft = 0)
     WHERE m.EmailAddress IS NOT NULL
-    GROUP BY m.PersonID, m.FirstName, m.LastName
-    HAVING patrols > 0
+    GROUP BY m.PersonID, m.FirstName, m.LastName, mg.OrgStatusID
+    HAVING patrols > 0 OR mg.OrgStatusID = 1
     ORDER BY patrols DESC
   ");
   $stmt->execute();
