@@ -135,7 +135,13 @@ export const trailNames: Record<number, string> = {
   318: 'Young Gulch',
   321: 'Zimmerman',
   324: 'Zimmerman Lake',
+  // Nordic winter trails PWV took over from Cameron Pass Nordic Rangers (Dec 2026).
+  // IDs and names from lu_worksite; no trailhead coordinates or routes yet.
+  330: 'Cameron Connection',
+  333: 'Joe Wright',
+  336: 'Long Draw Ski',
   339: 'Meadows Snow Trail',
+  342: 'Sawmill',
   348: 'Pawnee Buttes',
   400: 'Crosier Mountain (Garden Gate)',
   403: 'Crosier Mountain (Glen Haven)',
