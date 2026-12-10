@@ -67,6 +67,7 @@ export interface QueuedSend {
   reportDate: string
   appVersion: string
   includeLocations: boolean
+  timeZone?: string       // IANA timezone (e.g. 'America/Denver')
   memberName?: string     // member send
   token?: string          // member send
   guestEmail?: string     // guest send

@@ -22,6 +22,7 @@ export interface LoggerSettings {
 }
 
 const STORAGE_KEY = 'pwv_logger_settings'
+const MIGRATION_KEY = 'pwv_logger_settings_migrated_wakelock'
 
 const DEFAULTS: LoggerSettings = {
   profile: 'patrol',
@@ -42,7 +43,20 @@ export function getLoggerSettings(): LoggerSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return { ...DEFAULTS }
-    return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<LoggerSettings>) }
+    const saved = JSON.parse(raw) as Partial<LoggerSettings>
+    
+    // One-time migration: PR #2 changed the wakeLockEnabled default from false to true.
+    // Users who saved settings before that change will have false stored, but we want
+    // to migrate them to true (the new default). Users who deliberately turn it off
+    // after this migration will keep it off because the migration flag is set.
+    const migrated = localStorage.getItem(MIGRATION_KEY)
+    if (!migrated && saved.wakeLockEnabled === false) {
+      saved.wakeLockEnabled = true
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saved))
+      localStorage.setItem(MIGRATION_KEY, 'true')
+    }
+    
+    return { ...DEFAULTS, ...saved }
   } catch {
     return { ...DEFAULTS }
   }

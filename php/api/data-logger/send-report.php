@@ -25,6 +25,14 @@ $reportDate       = trim((string)($body['reportDate'] ?? ''));
 $reportDate       = preg_match('/^\d{4}-\d{2}-\d{2}/', $reportDate)
   ? substr($reportDate, 0, 10)
   : date('Y-m-d');
+// Validate client-supplied IANA timezone; fall back to America/Denver.
+$timeZone         = trim((string)($body['timeZone'] ?? 'America/Denver'));
+try {
+  new DateTimeZone($timeZone);
+} catch (Throwable $_) {
+  $timeZone = 'America/Denver';
+}
+date_default_timezone_set($timeZone);
 $includeLocations = !empty($body['includeLocations']);
 $trackers         = is_array($body['trackers'] ?? null) ? $body['trackers'] : [];
 $trackers         = trailLogNormalizeTrackers($trackers);

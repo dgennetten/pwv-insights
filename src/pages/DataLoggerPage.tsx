@@ -632,6 +632,7 @@ export function DataLoggerPage() {
           emailFormat:      'text',
           appVersion:       version,
           includeLocations,
+          timeZone:         Intl.DateTimeFormat().resolvedOptions().timeZone,
           ...buildReportPayload(freshEntries, srcTrackers),
         }),
       })
@@ -674,6 +675,7 @@ export function DataLoggerPage() {
         reportDate:       session.id,
         appVersion:       version,
         includeLocations,
+        timeZone:         Intl.DateTimeFormat().resolvedOptions().timeZone,
         ...(isAuthenticated && token ? { token, memberName: user?.name } : {}),
         payload:  buildReportPayload(fresh, srcTrackers),
         summary: {
@@ -722,7 +724,7 @@ export function DataLoggerPage() {
             delete e.photoData
             await updateQueuedSend({ ...item, status: 'sending' })
           }
-          const body = { token: item.token, memberName: item.memberName, sessionId: item.sessionId, reportDate: item.reportDate, emailFormat: 'text', appVersion: item.appVersion, includeLocations: item.includeLocations, ...item.payload }
+          const body = { token: item.token, memberName: item.memberName, sessionId: item.sessionId, reportDate: item.reportDate, emailFormat: 'text', appVersion: item.appVersion, includeLocations: item.includeLocations, timeZone: item.timeZone ?? 'America/Denver', ...item.payload }
           const res  = await fetch('/api/data-logger/send-report.php', {
             method:  'POST',
             headers: { 'Content-Type': 'application/json' },
