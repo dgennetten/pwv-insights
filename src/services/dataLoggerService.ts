@@ -197,6 +197,25 @@ export async function clearSessionTrackers(sessionId: string): Promise<void> {
   })
 }
 
+/** Permanently delete a session and all of its entries and trackers. */
+export async function deleteSession(sessionId: string): Promise<void> {
+  const db = await openDB()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(['sessions', 'entries', 'trackers'], 'readwrite')
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+    tx.objectStore('sessions').delete(sessionId)
+    for (const storeName of ['entries', 'trackers'] as const) {
+      const store = tx.objectStore(storeName)
+      const req = store.index('sessionId').getAllKeys(sessionId)
+      req.onsuccess = () => {
+        (req.result as IDBValidKey[]).forEach(key => store.delete(key))
+      }
+      req.onerror = () => reject(req.error)
+    }
+  })
+}
+
 export async function updateSessionWksite(sessionId: string, wksiteId: number | null): Promise<void> {
   const db = await openDB()
   return new Promise((resolve, reject) => {

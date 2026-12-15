@@ -21,6 +21,7 @@ import {
   updateQueuedSend,
   deleteQueuedSend,
   updateSessionWksite,
+  deleteSession,
 } from '../services/dataLoggerService'
 import { getStoredAuthToken } from '../services/authService'
 import { trailGeoData, trailNames } from '../data/trailGeoData'
@@ -394,6 +395,34 @@ export function DataLoggerPage() {
     setSavedNote(null)
     setRecoveryCandidate(null)
   }, [])
+
+
+  // "Start Fresh" permanently deletes the straggling unsent session (entries
+  // and trackers included) so it stops resurfacing on every visit, then
+  // surfaces the next unsent session if there is one.
+  const handleStartFresh = useCallback(async (candidate: RecoveryCandidate) => {
+    setRecoveryCandidate(null)
+    await deleteSession(candidate.session.id)
+    const all = await getAllSessions()
+    const candidates = await Promise.all(
+      all
+        .filter(sess => sess.id !== session?.id && !sess.emailedAt)
+        .map(async sess => {
+          const es = await getSessionEntries(sess.id)
+          const ts = await getSessionTrackers(sess.id)
+          return {
+            session:        sess,
+            entryCount:     es.filter(en => en.type !== 'trail').length,
+            trackerCount:   ts.length,
+            totalDistanceM: ts.reduce((sum, t) => sum + t.totalDistanceM, 0),
+          }
+        })
+    )
+    const best = candidates
+      .filter(c => c.entryCount > 0 || c.trackerCount > 0)
+      .sort((a, b) => b.session.startedAt - a.session.startedAt)[0] ?? null
+    setRecoveryCandidate(best)
+  }, [session?.id])
 
   const capturePosition = useCallback(async (): Promise<{ lat: number; lng: number } | null> => {
     const cached = lastPosRef.current
@@ -1013,7 +1042,7 @@ export function DataLoggerPage() {
               Resume Session
             </button>
             <button
-              onClick={() => setRecoveryCandidate(null)}
+              onClick={() => void handleStartFresh(recoveryCandidate)}
               className="flex-1 py-1.5 text-xs font-medium rounded-lg bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-700 transition-colors"
             >
               Start Fresh
