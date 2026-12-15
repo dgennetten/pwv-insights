@@ -316,7 +316,7 @@ foreach ($trackers as $tr) {
 }
 
 $lines = [
-  $isOther ? 'PWV Data Logger Report' : 'PWV Trail Patrol - Data Logger Report',
+  $isOther ? 'PWV Sport - Data Logger Report' : 'PWV Trail Patrol - Data Logger Report',
   "Member:  {$memberName}",
   "Date:    {$reportDate}",
 ];
@@ -619,7 +619,9 @@ if ($appVersion !== '') {
 // inbox — without it, same-day reports share one subject and Gmail threads
 // them into a single conversation, hiding all but the latest.
 $subjectTrail = (!$isOther && $trailName !== '') ? " - {$trailName}" : '';
-$subject = "PWV Data Logger Report{$subjectTrail} - {$reportDate}";
+$subject = $isOther
+  ? "PWV Sport Data Logger Report - {$reportDate}"
+  : "PWV Data Logger Report{$subjectTrail} - {$reportDate}";
 
 $logPayload = [
   'logId'      => $logId,
@@ -662,7 +664,7 @@ if (is_dir($dataLoggerDir)) {
 }
 
 // ── Prepend prominent map link to email body ──────────────────────
-$mapLabel  = $isOther ? 'VIEW INTERACTIVE MAP REPORT' : 'VIEW INTERACTIVE TRAIL MAP REPORT';
+$mapLabel  = $isOther ? 'VIEW INTERACTIVE SPORT MAP REPORT' : 'VIEW INTERACTIVE TRAIL MAP REPORT';
 $linkBlock =
   "{$div}\n" .
   "  {$mapLabel}\n\n" .
