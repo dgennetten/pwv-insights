@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  fetchMemberHighlights,
   fetchMemberLookup,
   fetchMemberSearch,
   getStoredAuthToken,
+  type MemberHighlight,
   type MemberLookupResult,
   type MemberSearchResult,
 } from '../../services/authService'
+import { fetchUserPreferences, getLocalPreferences } from '../../services/settingsService'
+import type { MembersHighlightMode, MembersHighlightPrefs } from '../../types/settings'
+import { DEFAULT_PREFERENCES } from '../../types/settings'
 import type { Report } from '../../types/reports'
 
 function reportUrl(reportId: number): string {
@@ -100,6 +105,127 @@ function MemberSeasonActivity({ memberId }: { memberId: number }) {
         </ul>
       </div>
     </>
+  )
+}
+
+function formatHours(hours: number): string {
+  if (!Number.isFinite(hours) || hours <= 0) return '0 hrs'
+  const rounded = Math.round(hours * 10) / 10
+  return `${rounded % 1 === 0 ? String(Math.round(rounded)) : rounded.toFixed(1)} hrs`
+}
+
+function highlightStatLines(mode: MembersHighlightMode, m: MemberHighlight): string[] {
+  if (mode === 'recent') {
+    const lines = [m.lastPatrolDate ? `Last patrol ${m.lastPatrolDate}` : 'Last patrol —']
+    if (m.lastActivityType) lines.push(m.lastActivityType)
+    return lines
+  }
+  // random + most_active: season summary / activity this season
+  return [
+    `${m.patrolDays} patrol${m.patrolDays === 1 ? '' : 's'} this season`,
+    formatHours(m.totalHours),
+  ]
+}
+
+function HighlightMemberCard({
+  member,
+  mode,
+  onSelect,
+}: {
+  member: MemberHighlight
+  mode: MembersHighlightMode
+  onSelect: (m: MemberHighlight) => void
+}) {
+  const stats = highlightStatLines(mode, member)
+  const initials = `${member.firstName.charAt(0)}${member.lastName.charAt(0)}`.toUpperCase() || '?'
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(member)}
+      className="w-full text-left flex items-center gap-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/50 p-3 hover:border-emerald-400 dark:hover:border-emerald-500 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+    >
+      {member.photoUrl ? (
+        <img
+          src={member.photoUrl}
+          alt=""
+          className="w-14 h-14 shrink-0 rounded-lg object-cover bg-stone-200 dark:bg-stone-700 border border-stone-200 dark:border-stone-600"
+        />
+      ) : (
+        <div
+          className="w-14 h-14 shrink-0 rounded-lg bg-stone-200 dark:bg-stone-700 border border-stone-200 dark:border-stone-600 flex items-center justify-center text-sm font-semibold text-stone-500 dark:text-stone-400"
+          aria-hidden
+        >
+          {initials}
+        </div>
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-stone-800 dark:text-stone-100 truncate">
+          {member.fullName || `${member.firstName} ${member.lastName}`.trim() || '—'}
+        </p>
+        {stats.map(line => (
+          <p key={line} className="text-xs text-stone-500 dark:text-stone-400 truncate mt-0.5">
+            {line}
+          </p>
+        ))}
+      </div>
+    </button>
+  )
+}
+
+function MemberHighlights({
+  mode,
+  onSelect,
+}: {
+  mode: MembersHighlightMode
+  onSelect: (m: MemberHighlight) => void
+}) {
+  const [members, setMembers] = useState<MemberHighlight[] | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    setMembers(null)
+    setFailed(false)
+    const token = getStoredAuthToken()
+    if (!token) {
+      setFailed(true)
+      return
+    }
+    void fetchMemberHighlights(token, mode)
+      .then(list => { if (!cancelled) setMembers(list) })
+      .catch(() => { if (!cancelled) { setMembers([]); setFailed(true) } })
+    return () => { cancelled = true }
+  }, [mode])
+
+  if (failed) return null
+  if (members === null) {
+    return (
+      <div className="mt-4 pt-4 border-t border-stone-100 dark:border-stone-800">
+        <p className="text-xs text-stone-400 dark:text-stone-500 animate-pulse">Loading highlights…</p>
+      </div>
+    )
+  }
+  if (members.length === 0) return null
+
+  const heading =
+    mode === 'most_active'
+      ? 'Most active this season'
+      : mode === 'recent'
+        ? 'Most recently active'
+        : 'Random active members'
+
+  return (
+    <div className="mt-4 pt-4 border-t border-stone-100 dark:border-stone-800">
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 mb-2">
+        {heading}
+      </p>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        {members.map(m => (
+          <HighlightMemberCard key={m.memberId} member={m} mode={mode} onSelect={onSelect} />
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -215,6 +341,9 @@ export function MemberLookupPanel({
   const [lookupResult, setLookupResult] = useState<MemberLookupResult | null>(null)
   const [lookupLoading, setLookupLoading] = useState(false)
   const [lookupError, setLookupError] = useState<string | null>(null)
+  const [highlightPrefs, setHighlightPrefs] = useState<MembersHighlightPrefs>(
+    () => getLocalPreferences().membersHighlight ?? DEFAULT_PREFERENCES.membersHighlight
+  )
   const panelRef = useRef<HTMLDivElement>(null)
   const didInit = useRef(false)
   // true while we should auto-select the first search result and run lookup
@@ -233,6 +362,22 @@ export function MemberLookupPanel({
       .then(r => { setLookupResult(r) })
       .catch(e => { setLookupError(e instanceof Error ? e.message : 'Lookup failed') })
       .finally(() => { setLookupLoading(false) })
+  }, [])
+
+  const selectHighlight = useCallback((m: MemberHighlight) => {
+    setSelected({ memberId: m.memberId, firstName: m.firstName, lastName: m.lastName })
+    setQuery(`${m.lastName}, ${m.firstName}`)
+    setResults([])
+    setLookupError(null)
+    runLookup(m.memberId)
+  }, [runLookup])
+
+  useEffect(() => {
+    const token = getStoredAuthToken()
+    if (!token) return
+    void fetchUserPreferences(token).then(prefs => {
+      setHighlightPrefs(prefs.membersHighlight)
+    })
   }, [])
 
   useEffect(() => {
@@ -268,6 +413,15 @@ export function MemberLookupPanel({
     }, 300)
     return () => clearTimeout(timer)
   }, [query, selected, runLookup])
+
+  // Hide highlights as soon as the user types; restore when the search is cleared
+  // and no member detail is open (detail view replaces the highlight strip).
+  const showHighlights =
+    highlightPrefs.enabled &&
+    query.trim() === '' &&
+    selected === null &&
+    lookupResult === null &&
+    !lookupLoading
 
   return (
     <div
@@ -335,6 +489,10 @@ export function MemberLookupPanel({
           {lookupLoading ? 'Loading…' : 'Lookup'}
         </button>
       </div>
+
+      {showHighlights && (
+        <MemberHighlights mode={highlightPrefs.mode} onSelect={selectHighlight} />
+      )}
 
       {lookupError && (
         <p className="mt-3 text-xs text-red-600 dark:text-red-400">{lookupError}</p>
