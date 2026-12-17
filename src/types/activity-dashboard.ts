@@ -75,6 +75,8 @@ export interface CoveragePatrolRow {
   reportId: number
   date: string // ISO 8601 date (YYYY-MM-DD)
   memberName: string
+  /** lu_activity_type.ActTypeName when resolved (e.g. Winter Patrol); null if unknown. */
+  activityType?: string | null
   hikersSeen: number
   hikersContacted: number
   /** Sum of tree-line quantities on this report (excludes brushing/limbing TrailClearingIDs, usually 6–8). */

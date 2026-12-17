@@ -84,6 +84,7 @@ function MemberSeasonActivity({ memberId }: { memberId: number }) {
         <ul className="space-y-1.5">
           {reports.slice(0, 5).map(r => {
             const bits = [
+              r.activityType || null,
               r.treesCleared > 0 ? `${r.treesCleared} trees` : null,
               r.hikersContacted > 0 ? `${r.hikersContacted} contacted` : null,
             ].filter(Boolean)

@@ -137,6 +137,9 @@ export function TrailCoveragePatrolDetail({
                   <th className="text-left px-3 sm:px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 min-w-[6rem]">
                     Members
                   </th>
+                  <th className="text-left px-3 sm:px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 whitespace-nowrap">
+                    Type
+                  </th>
                   {td.treesCleared && (
                     <th className="text-right px-3 sm:px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 whitespace-nowrap">
                       Trees cleared
@@ -184,6 +187,11 @@ export function TrailCoveragePatrolDetail({
                           </Link>
                         </span>
                       ))}
+                    </td>
+                    <td className="px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm text-stone-600 dark:text-stone-400 whitespace-nowrap align-top">
+                      {row.activityType
+                        ? row.activityType
+                        : <span className="text-stone-300 dark:text-stone-600">—</span>}
                     </td>
                     {td.treesCleared && (
                       <td className="px-3 sm:px-4 py-2.5 sm:py-3 text-right text-xs sm:text-sm tabular-nums text-stone-600 dark:text-stone-400 whitespace-nowrap align-top">

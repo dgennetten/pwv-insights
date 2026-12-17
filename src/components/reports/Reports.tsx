@@ -18,11 +18,11 @@ export interface ReportsProps {
   onSeasonChange: (s: 'current' | 'last') => void
 }
 
-type SortCol = 'reportId' | 'activityDate' | 'writerName' | 'hikersSeen' | 'hikersContacted' | 'treesCleared'
+type SortCol = 'reportId' | 'activityDate' | 'activityType' | 'writerName' | 'hikersSeen' | 'hikersContacted' | 'treesCleared'
 type SortDir = 'asc' | 'desc'
 
 const SORT_COLS: SortCol[] = [
-  'reportId', 'activityDate', 'writerName', 'hikersSeen', 'hikersContacted', 'treesCleared',
+  'reportId', 'activityDate', 'activityType', 'writerName', 'hikersSeen', 'hikersContacted', 'treesCleared',
 ]
 const VIEW_STATE_KEY = 'pwv-reports-list-view-v1'
 
@@ -85,6 +85,8 @@ export function Reports({ reports, totalCount, memberContext, currentUserId, sea
     } else if (sortCol === 'activityDate') {
       // ISO YYYY-MM-DD sorts lexicographically; break same-day ties by reportId.
       cmp = (a.activityDate ?? '').localeCompare(b.activityDate ?? '') || (a.reportId - b.reportId)
+    } else if (sortCol === 'activityType') {
+      cmp = (a.activityType ?? '').localeCompare(b.activityType ?? '')
     } else if (sortCol === 'writerName') {
       cmp = (a.writerName ?? '').localeCompare(b.writerName ?? '')
     } else if (sortCol === 'hikersSeen') {
@@ -207,6 +209,15 @@ export function Reports({ reports, totalCount, memberContext, currentUserId, sea
                 </th>
                 <th
                   className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider cursor-pointer select-none whitespace-nowrap hover:text-stone-800 dark:hover:text-stone-200 transition-colors text-stone-500 dark:text-stone-400"
+                  onClick={() => handleSortClick('activityType')}
+                >
+                  <span className="inline-flex items-center gap-1">
+                    Type
+                    <SortIndicator col="activityType" />
+                  </span>
+                </th>
+                <th
+                  className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider cursor-pointer select-none whitespace-nowrap hover:text-stone-800 dark:hover:text-stone-200 transition-colors text-stone-500 dark:text-stone-400"
                   onClick={() => handleSortClick('writerName')}
                 >
                   <span className="inline-flex items-center gap-1">
@@ -249,7 +260,7 @@ export function Reports({ reports, totalCount, memberContext, currentUserId, sea
             <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
               {sorted.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-stone-400 dark:text-stone-500 text-sm">
+                  <td colSpan={9} className="px-4 py-8 text-center text-stone-400 dark:text-stone-500 text-sm">
                     No reports found.
                   </td>
                 </tr>
@@ -277,6 +288,11 @@ export function Reports({ reports, totalCount, memberContext, currentUserId, sea
                     </td>
                     <td className="px-4 py-3 tabular-nums text-stone-600 dark:text-stone-400 whitespace-nowrap">
                       {r.activityDate}
+                    </td>
+                    <td className="px-4 py-3 text-stone-600 dark:text-stone-400 whitespace-nowrap">
+                      {r.activityType
+                        ? r.activityType
+                        : <span className="text-stone-300 dark:text-stone-600">—</span>}
                     </td>
                     <td className="px-4 py-3 text-stone-800 dark:text-stone-200">
                       {r.writerName

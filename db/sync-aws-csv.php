@@ -134,7 +134,14 @@ function buildLookup(string $table, string $keyCol, string $nameCol): array {
     $map = [];
     foreach ($rows as $r) {
         if ($r[$nameCol] !== null) {
+            // Exact name → ID (primary)
             $map[$r[$nameCol]] = $r[$keyCol];
+            // Case-insensitive alias so "winter patrol" still resolves when the CSV
+            // casing drifts from lu_activity_type.ActTypeName.
+            $lower = mb_strtolower((string) $r[$nameCol]);
+            if (!isset($map[$lower])) {
+                $map[$lower] = $r[$keyCol];
+            }
         }
     }
     return $map;
@@ -199,7 +206,23 @@ function resolveId(string $colName, string $value): ?int {
         return null;
     }
     if ($value === '') return null;
-    return isset($lookups[$colName][$value]) ? (int)$lookups[$colName][$value] : null;
+    if (isset($lookups[$colName][$value])) {
+        return (int) $lookups[$colName][$value];
+    }
+    // Case-insensitive fallback (buildLookup stores lowercased aliases).
+    $lower = mb_strtolower($value);
+    if (isset($lookups[$colName][$lower])) {
+        return (int) $lookups[$colName][$lower];
+    }
+    // Do not invent ActTypeIDs — new types must land via dump sync of lu_activity_type.
+    static $warned = [];
+    $warnKey = $colName . '=' . $value;
+    if (!isset($warned[$warnKey])) {
+        $warned[$warnKey] = true;
+        echo "  WARN: Unresolved $colName value \"$value\" — storing NULL. "
+           . "If this is a new activity type, ensure lu_activity_type is synced from the AWS dump.\n";
+    }
+    return null;
 }
 
 // ── t_member ─────────────────────────────────────────────────────────────────

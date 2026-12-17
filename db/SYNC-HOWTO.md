@@ -20,6 +20,9 @@ What it does each run:
    Upsert mode uses `INSERT … ON DUPLICATE KEY UPDATE` — updates existing rows to match
    the dump but **never deletes** rows that are in pwvinsights but absent from the dump,
    and never overwrites `t_member.last_login_at`.  
+   Also upserts `lu_activity_type` and `lu_group_acttype` so new patrol types
+   (Winter Patrol, Winter Maintenance Patrol, …) resolve by name / `IsTrailWork`
+   without hardcoding ActTypeIDs in the app.  
    Exception: `t_schedule` and `t_schedule_member` use a **selective mirror**. The AWS
    system purges a schedule from its live tables as soon as its report is filed, so past
    schedules accumulate only locally — they are what the My Schedule "Completed" view

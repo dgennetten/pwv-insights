@@ -125,6 +125,7 @@ try {
         SELECT
             r.ReportID,
             r.ActivityDate,
+            atype.ActTypeName,
             $writerSelect
             GROUP_CONCAT(
                 DISTINCT CASE
@@ -144,11 +145,12 @@ try {
              WHERE tc.ReportID = r.ReportID
                AND tc.TrailClearingID NOT IN ($brushIds)) AS TreesCleared
         FROM t_report r
+        LEFT JOIN lu_activity_type atype ON atype.ActTypeID = r.ActTypeID
         $writerJoin
         LEFT JOIN t_report_member rm ON rm.ReportID = r.ReportID
         LEFT JOIN t_member m         ON m.PersonID  = rm.$rmPid
         WHERE $baseWhere
-        GROUP BY r.ReportID, r.ActivityDate $groupByWriter
+        GROUP BY r.ReportID, r.ActivityDate, atype.ActTypeName $groupByWriter
         ORDER BY r.ReportID DESC
     ");
     $stmt->execute($baseParams);
@@ -158,9 +160,11 @@ try {
         $others = $row['OtherMembers'] !== null && $row['OtherMembers'] !== ''
             ? array_values(array_filter(array_map('trim', explode(',', $row['OtherMembers']))))
             : [];
+        $typeName = isset($row['ActTypeName']) ? trim((string) $row['ActTypeName']) : '';
         return [
             'reportId'        => (int) $row['ReportID'],
             'activityDate'    => $row['ActivityDate'],
+            'activityType'    => $typeName !== '' ? $typeName : null,
             'writerName'      => $row['WriterName'] ?? null,
             'otherMembers'    => $others,
             'hikersSeen'      => (int) $row['HikersSeen'],

@@ -1235,6 +1235,7 @@ function patrolsByTrail(PDO $db, ?string $s, ?string $e, $ctx): array {
       wt.TrailID,
       r.ReportID,
       DATE_FORMAT(r.ActivityDate,'%Y-%m-%d') AS date,
+      atype.ActTypeName AS activityType,
       COALESCE(GROUP_CONCAT(DISTINCT CONCAT(m.FirstName,' ',m.LastName)
                ORDER BY m.LastName SEPARATOR '|'), 'Unknown') AS memberName,
       COALESCE(obs.hikersSeen, 0)      AS hikersSeen,
@@ -1246,6 +1247,7 @@ function patrolsByTrail(PDO $db, ?string $s, ?string $e, $ctx): array {
       ) AS treesCleared
     FROM t_report r
     JOIN lu_wksite_trail wt ON wt.WksiteID = r.WksiteID
+    LEFT JOIN lu_activity_type atype ON atype.ActTypeID = r.ActTypeID
     LEFT JOIN t_report_member rm ON rm.ReportID = r.ReportID
     LEFT JOIN t_member m ON m.PersonID = rm.$rmPid
     LEFT JOIN (
@@ -1257,7 +1259,7 @@ function patrolsByTrail(PDO $db, ?string $s, ?string $e, $ctx): array {
       GROUP BY o.ReportID
     ) obs ON obs.ReportID = r.ReportID
     WHERE $w
-    GROUP BY wt.TrailID, r.ReportID, r.ActivityDate, obs.hikersSeen, obs.hikersContacted
+    GROUP BY wt.TrailID, r.ReportID, r.ActivityDate, atype.ActTypeName, obs.hikersSeen, obs.hikersContacted
     ORDER BY wt.TrailID, r.ActivityDate DESC
   ");
   $stmt->execute($p);
@@ -1266,10 +1268,12 @@ function patrolsByTrail(PDO $db, ?string $s, ?string $e, $ctx): array {
   foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
     $tid = (int)$row['TrailID'];
     if (!isset($result[$tid])) $result[$tid] = [];
+    $typeName = isset($row['activityType']) ? trim((string) $row['activityType']) : '';
     $result[$tid][] = [
       'reportId'        => (int)$row['ReportID'],
       'date'            => $row['date'],
       'memberName'      => $row['memberName'],
+      'activityType'    => $typeName !== '' ? $typeName : null,
       'hikersSeen'      => (int)$row['hikersSeen'],
       'hikersContacted' => (int)$row['hikersContacted'],
       'treesCleared'    => round((float)($row['treesCleared'] ?? 0), 2),
