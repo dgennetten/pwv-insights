@@ -406,7 +406,8 @@ export function Schedule({
                   >
                     <td className="px-3 sm:px-4 py-2.5 sm:py-3 text-xs text-stone-500 dark:text-stone-400 whitespace-nowrap align-top">
                       <div>{formatDate(s.activityDate)}</div>
-                      {s.reportId != null && (
+                      {/* Completed: linked report ID. Upcoming: schedule ID (no clrdvol schedule URL in app). */}
+                      {view === 'completed' && s.reportId != null ? (
                         <div className="text-[10px] tabular-nums mt-0.5">
                           <a
                             href={reportUrl(s.reportId)}
@@ -418,7 +419,11 @@ export function Schedule({
                             #{s.reportId}
                           </a>
                         </div>
-                      )}
+                      ) : view === 'upcoming' ? (
+                        <div className="text-[10px] tabular-nums mt-0.5 text-emerald-700 dark:text-emerald-400">
+                          #{s.scheduleId}
+                        </div>
+                      ) : null}
                     </td>
                     {cols.scheduleId && (
                       <td className="px-3 sm:px-4 py-2.5 sm:py-3 tabular-nums text-stone-700 dark:text-stone-300 font-medium align-top">
