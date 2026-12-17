@@ -27,6 +27,10 @@ const segmentBase = 'px-3 py-1.5 text-xs font-medium transition-colors rounded-m
 const segmentActive = 'bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 shadow-sm'
 const segmentInactive = 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-800'
 
+function reportUrl(reportId: number): string {
+  return `https://clrdvol.org/groups/index.php?option=com_fs&view=report&Itemid=136&id=${reportId}`
+}
+
 // ─── KPI helpers ─────────────────────────────────────────────────────────────
 
 function daysUntil(dateStr: string): number {
@@ -319,7 +323,18 @@ export function Schedule({
                 sorted.map(s => (
                   <tr key={s.scheduleId} className="hover:bg-stone-50 dark:hover:bg-stone-800/50 transition-colors">
                     <td className="px-4 py-3 tabular-nums text-stone-600 dark:text-stone-400 whitespace-nowrap">
-                      {s.activityDate}
+                      {s.reportId != null ? (
+                        <a
+                          href={reportUrl(s.reportId)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-emerald-600 dark:text-emerald-400 hover:underline underline-offset-2 transition-colors"
+                        >
+                          {s.activityDate}
+                        </a>
+                      ) : (
+                        s.activityDate
+                      )}
                     </td>
                     {cols.scheduleId && (
                       <td className="px-4 py-3 tabular-nums text-stone-700 dark:text-stone-300 font-medium">
