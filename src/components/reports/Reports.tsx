@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Sparkles } from 'lucide-react'
 import type { Report } from '../../types/reports'
 import { formatInteger } from '../../lib/formatNumber'
 import { memberLinkUrl } from '../../lib/memberLink'
+import { usePersistedViewState } from '../../lib/persistedViewState'
 import { TripSummaryModal } from './TripSummaryModal'
 
 export interface ReportsProps {
@@ -20,6 +21,28 @@ export interface ReportsProps {
 type SortCol = 'reportId' | 'activityDate' | 'writerName' | 'hikersSeen' | 'hikersContacted' | 'treesCleared'
 type SortDir = 'asc' | 'desc'
 
+const SORT_COLS: SortCol[] = [
+  'reportId', 'activityDate', 'writerName', 'hikersSeen', 'hikersContacted', 'treesCleared',
+]
+const VIEW_STATE_KEY = 'pwv-reports-list-view-v1'
+
+interface ReportsViewState {
+  sortCol: SortCol
+  sortDir: SortDir
+}
+
+const DEFAULT_VIEW_STATE: ReportsViewState = {
+  sortCol: 'reportId',
+  sortDir: 'desc',
+}
+
+function sanitizeReportsViewState(raw: ReportsViewState): ReportsViewState {
+  return {
+    sortCol: SORT_COLS.includes(raw.sortCol) ? raw.sortCol : DEFAULT_VIEW_STATE.sortCol,
+    sortDir: raw.sortDir === 'asc' || raw.sortDir === 'desc' ? raw.sortDir : DEFAULT_VIEW_STATE.sortDir,
+  }
+}
+
 const segmentBase = 'px-3 py-1.5 text-xs font-medium transition-colors rounded-md'
 const segmentActive = 'bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 shadow-sm'
 const segmentInactive = 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-800'
@@ -29,8 +52,8 @@ function reportUrl(reportId: number): string {
 }
 
 export function Reports({ reports, totalCount, memberContext, currentUserId, season, refreshing = false, onMemberContextChange, onSeasonChange }: ReportsProps) {
-  const [sortCol, setSortCol] = useState<SortCol>('reportId')
-  const [sortDir, setSortDir] = useState<SortDir>('desc')
+  const [view, setView] = usePersistedViewState(VIEW_STATE_KEY, DEFAULT_VIEW_STATE)
+  const { sortCol, sortDir } = sanitizeReportsViewState(view)
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [showSummary, setShowSummary] = useState(false)
 
@@ -42,12 +65,17 @@ export function Reports({ reports, totalCount, memberContext, currentUserId, sea
   const isMe = isLoggedIn && !isAll
 
   function handleSortClick(col: SortCol) {
-    if (sortCol === col) {
-      setSortDir(d => d === 'desc' ? 'asc' : 'desc')
-    } else {
-      setSortCol(col)
-      setSortDir(col === 'reportId' || col === 'activityDate' ? 'desc' : 'asc')
-    }
+    setView(v => {
+      const cur = sanitizeReportsViewState(v)
+      if (cur.sortCol === col) {
+        return { ...cur, sortDir: cur.sortDir === 'desc' ? 'asc' : 'desc' }
+      }
+      return {
+        ...cur,
+        sortCol: col,
+        sortDir: col === 'reportId' || col === 'activityDate' ? 'desc' : 'asc',
+      }
+    })
   }
 
   const sorted = [...reports].sort((a, b) => {

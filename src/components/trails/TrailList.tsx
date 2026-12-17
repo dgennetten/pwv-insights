@@ -1,13 +1,60 @@
-import { useState, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import {
   ChevronUp, ChevronDown, ChevronsUpDown,
   AlertTriangle, Leaf, SlidersHorizontal, Search,
   TreePine, Clock, Map, Loader2,
 } from 'lucide-react'
+import {
+  readPersistedViewState,
+  usePersistedViewState,
+  writePersistedViewState,
+} from '../../lib/persistedViewState'
 import type { Trail, Difficulty } from '../../types/trails'
 
 type SortKey = 'name' | 'efficiencyScore' | 'patrolCount' | 'lastPatrolled'
 type SortDir = 'asc' | 'desc'
+
+const SORT_KEYS: SortKey[] = ['name', 'efficiencyScore', 'patrolCount', 'lastPatrolled']
+const VIEW_STATE_KEY = 'pwv-trails-list-view-v1'
+
+interface TrailListViewState {
+  search: string
+  filterArea: string
+  filterDifficulty: string
+  filterWilderness: boolean
+  filterUnderPatrolled: boolean
+  sortKey: SortKey
+  sortDir: SortDir
+  scrollTop: number
+}
+
+const DEFAULT_VIEW_STATE: TrailListViewState = {
+  search: '',
+  filterArea: 'all',
+  filterDifficulty: 'all',
+  filterWilderness: false,
+  filterUnderPatrolled: false,
+  sortKey: 'name',
+  sortDir: 'asc',
+  scrollTop: 0,
+}
+
+function sanitizeTrailListViewState(raw: TrailListViewState): TrailListViewState {
+  const sortKey = SORT_KEYS.includes(raw.sortKey) ? raw.sortKey : DEFAULT_VIEW_STATE.sortKey
+  const sortDir = raw.sortDir === 'asc' || raw.sortDir === 'desc' ? raw.sortDir : DEFAULT_VIEW_STATE.sortDir
+  return {
+    ...DEFAULT_VIEW_STATE,
+    ...raw,
+    sortKey,
+    sortDir,
+    search: typeof raw.search === 'string' ? raw.search : '',
+    filterArea: typeof raw.filterArea === 'string' ? raw.filterArea : 'all',
+    filterDifficulty: typeof raw.filterDifficulty === 'string' ? raw.filterDifficulty : 'all',
+    filterWilderness: Boolean(raw.filterWilderness),
+    filterUnderPatrolled: Boolean(raw.filterUnderPatrolled),
+    scrollTop: typeof raw.scrollTop === 'number' && Number.isFinite(raw.scrollTop) ? raw.scrollTop : 0,
+  }
+}
 
 const AREAS = [
   'Lower Poudre Canyon',
@@ -104,21 +151,44 @@ interface TrailListProps {
 }
 
 export function TrailList({ trails, mapOpen, onToggleMap, onSelectTrail, onHoverTrail, season = 'current', onSeasonChange, refreshing = false }: TrailListProps) {
-  const [search,              setSearch]              = useState('')
-  const [filterArea,          setFilterArea]          = useState<string>('all')
-  const [filterDifficulty,    setFilterDifficulty]    = useState<string>('all')
-  const [filterWilderness,    setFilterWilderness]    = useState(false)
-  const [filterUnderPatrolled,setFilterUnderPatrolled]= useState(false)
-  const [sortKey,             setSortKey]             = useState<SortKey>('name')
-  const [sortDir,             setSortDir]             = useState<SortDir>('asc')
+  const [view, setView] = usePersistedViewState(VIEW_STATE_KEY, DEFAULT_VIEW_STATE)
+  const {
+    search, filterArea, filterDifficulty, filterWilderness, filterUnderPatrolled,
+    sortKey, sortDir, scrollTop,
+  } = sanitizeTrailListViewState(view)
+
+  const scrollRef = useRef<HTMLDivElement>(null)
+
+  // Restore scroll after list remounts (detail → back).
+  useEffect(() => {
+    const el = scrollRef.current
+    if (el && scrollTop > 0) el.scrollTop = scrollTop
+    // intentionally mount-only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Persist scroll position on unmount so detail → back lands in the same place.
+  useEffect(() => {
+    const el = scrollRef.current
+    return () => {
+      if (!el) return
+      const prev = readPersistedViewState<TrailListViewState>(VIEW_STATE_KEY) ?? DEFAULT_VIEW_STATE
+      writePersistedViewState(VIEW_STATE_KEY, { ...prev, scrollTop: el.scrollTop })
+    }
+  }, [])
 
   const handleSort = (key: SortKey) => {
-    if (key === sortKey) {
-      setSortDir(p => p === 'desc' ? 'asc' : 'desc')
-    } else {
-      setSortKey(key)
-      setSortDir(key === 'name' || key === 'lastPatrolled' ? 'asc' : 'desc')
-    }
+    setView(v => {
+      const cur = sanitizeTrailListViewState(v)
+      if (key === cur.sortKey) {
+        return { ...cur, sortDir: cur.sortDir === 'desc' ? 'asc' : 'desc' }
+      }
+      return {
+        ...cur,
+        sortKey: key,
+        sortDir: key === 'name' || key === 'lastPatrolled' ? 'asc' : 'desc',
+      }
+    })
   }
 
   const filtered = useMemo(() => {
@@ -224,13 +294,13 @@ export function TrailList({ trails, mapOpen, onToggleMap, onSelectTrail, onHover
                 type="text"
                 placeholder="Search by name or trail #…"
                 value={search}
-                onChange={e => setSearch(e.target.value)}
+                onChange={e => setView(v => ({ ...sanitizeTrailListViewState(v), search: e.target.value }))}
                 className="w-full pl-8 pr-3 py-1.5 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg text-stone-700 dark:text-stone-300 placeholder:text-stone-400 outline-none focus:border-emerald-400 transition-colors"
               />
             </div>
             <select
               value={filterArea}
-              onChange={e => setFilterArea(e.target.value)}
+              onChange={e => setView(v => ({ ...sanitizeTrailListViewState(v), filterArea: e.target.value }))}
               aria-label="Filter by area"
               className="shrink-0 w-[min(100%,11rem)] sm:w-44 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg px-2.5 py-1.5 text-stone-700 dark:text-stone-300 outline-none focus:border-emerald-400 transition-colors"
             >
@@ -245,7 +315,7 @@ export function TrailList({ trails, mapOpen, onToggleMap, onSelectTrail, onHover
               {(['all', ...DIFFICULTIES] as const).map(d => (
                 <button
                   key={d}
-                  onClick={() => setFilterDifficulty(d)}
+                  onClick={() => setView(v => ({ ...sanitizeTrailListViewState(v), filterDifficulty: d }))}
                   className={`px-2.5 py-1 text-xs rounded-lg capitalize font-medium transition-colors ${
                     filterDifficulty === d
                       ? 'bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 shadow-sm'
@@ -259,14 +329,20 @@ export function TrailList({ trails, mapOpen, onToggleMap, onSelectTrail, onHover
             <div className="w-px h-4 bg-stone-200 dark:bg-stone-700 mx-0.5 hidden sm:block" />
             <ToggleFilter
               active={filterWilderness}
-              onClick={() => setFilterWilderness(p => !p)}
+              onClick={() => setView(v => {
+                const cur = sanitizeTrailListViewState(v)
+                return { ...cur, filterWilderness: !cur.filterWilderness }
+              })}
               icon={<Leaf className="w-3 h-3" />}
               label="Wilderness"
               activeClass="bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-700"
             />
             <ToggleFilter
               active={filterUnderPatrolled}
-              onClick={() => setFilterUnderPatrolled(p => !p)}
+              onClick={() => setView(v => {
+                const cur = sanitizeTrailListViewState(v)
+                return { ...cur, filterUnderPatrolled: !cur.filterUnderPatrolled }
+              })}
               icon={<AlertTriangle className="w-3 h-3" />}
               label="Under-patrolled"
               activeClass="bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-700"
@@ -278,7 +354,7 @@ export function TrailList({ trails, mapOpen, onToggleMap, onSelectTrail, onHover
       {/* ── Table ──────────────────────────────────────────────────────────── */}
       <div className="flex-1 min-h-0 flex flex-col px-4 md:px-6 lg:px-8 pt-4 pb-6 gap-3">
         <div className="flex-1 min-h-0 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xl overflow-hidden">
-          <div className="h-full overflow-x-auto overflow-y-auto">
+          <div ref={scrollRef} className="h-full overflow-x-auto overflow-y-auto">
             <table className="w-full text-sm">
               <thead className="sticky top-0 z-10 bg-white dark:bg-stone-900">
                 <tr className="border-b border-stone-100 dark:border-stone-800">

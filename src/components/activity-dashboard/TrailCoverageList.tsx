@@ -3,8 +3,17 @@ import { ChevronUp, ChevronDown, ChevronsUpDown, AlertTriangle, TreePine } from 
 import type { TrailCoverageRow, TrailCoverageSortKey } from '../../types/activity-dashboard'
 import type { DashboardKpiPrefs } from '../../types/settings'
 import { formatInteger } from '../../lib/formatNumber'
+import {
+  readPersistedViewState,
+  usePersistedViewState,
+  writePersistedViewState,
+} from '../../lib/persistedViewState'
 
 const DEFAULT_PAGE_SIZE = 50
+const VIEW_STATE_KEY = 'pwv-dash-trail-coverage-view-v1'
+const SORT_KEYS: TrailCoverageSortKey[] = [
+  'trailName', 'patrols', 'hikersSeen', 'hikersContacted', 'patrolEfficiency',
+]
 
 interface TrailCoverageListProps {
   data: TrailCoverageRow[]
@@ -19,6 +28,32 @@ type SortDir = 'asc' | 'desc'
 interface SortState {
   key: TrailCoverageSortKey
   dir: SortDir
+}
+
+interface TrailCoverageViewState {
+  sortKey: TrailCoverageSortKey
+  sortDir: SortDir
+  scrollTop: number
+  loadedCount: number
+}
+
+const DEFAULT_VIEW_STATE: TrailCoverageViewState = {
+  sortKey: 'patrols',
+  sortDir: 'desc',
+  scrollTop: 0,
+  loadedCount: DEFAULT_PAGE_SIZE,
+}
+
+function sanitizeCoverageViewState(raw: TrailCoverageViewState): TrailCoverageViewState {
+  return {
+    sortKey: SORT_KEYS.includes(raw.sortKey) ? raw.sortKey : DEFAULT_VIEW_STATE.sortKey,
+    sortDir: raw.sortDir === 'asc' || raw.sortDir === 'desc' ? raw.sortDir : DEFAULT_VIEW_STATE.sortDir,
+    scrollTop: typeof raw.scrollTop === 'number' && Number.isFinite(raw.scrollTop) ? raw.scrollTop : 0,
+    loadedCount:
+      typeof raw.loadedCount === 'number' && Number.isFinite(raw.loadedCount) && raw.loadedCount > 0
+        ? Math.floor(raw.loadedCount)
+        : DEFAULT_VIEW_STATE.loadedCount,
+  }
 }
 
 function SortIcon({ col, sort }: { col: TrailCoverageSortKey; sort: SortState }) {
@@ -40,18 +75,46 @@ export function TrailCoverageList({
   const showContacted  = dashboardKpiPrefs?.hikersContacted ?? false
   const showEfficiency = dashboardKpiPrefs?.patrolEfficiency ?? false
   const pageSize = Math.max(1, pageSizeProp)
-  const [sort, setSort] = useState<SortState>({ key: 'patrols', dir: 'desc' })
-  const [loadedCount, setLoadedCount] = useState(() => Math.min(pageSize, data.length))
+  const [view, setView] = usePersistedViewState(VIEW_STATE_KEY, {
+    ...DEFAULT_VIEW_STATE,
+    loadedCount: pageSize,
+  })
+  const { sortKey, sortDir, scrollTop, loadedCount: storedLoadedCount } = sanitizeCoverageViewState(view)
+  const sort: SortState = { key: sortKey, dir: sortDir }
+  const [loadedCount, setLoadedCount] = useState(() =>
+    Math.min(Math.max(pageSize, storedLoadedCount), Math.max(data.length, pageSize)),
+  )
   const [scrollEndReached, setScrollEndReached] = useState(false)
+  const skipNextDataReset = useRef(true)
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const sentinelRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const el = scrollRef.current
+    if (el && scrollTop > 0) el.scrollTop = scrollTop
+    // intentionally mount-only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    const el = scrollRef.current
+    return () => {
+      if (!el) return
+      const prev = readPersistedViewState<TrailCoverageViewState>(VIEW_STATE_KEY) ?? DEFAULT_VIEW_STATE
+      writePersistedViewState(VIEW_STATE_KEY, {
+        ...prev,
+        scrollTop: el.scrollTop,
+        loadedCount,
+      })
+    }
+  }, [loadedCount])
 
   const sorted = useMemo(() => {
     return [...data].sort((a, b) => {
       let aVal: string | number
       let bVal: string | number
-      switch (sort.key) {
+      switch (sortKey) {
         case 'trailName':        aVal = a.trailName; bVal = b.trailName; break
         case 'patrols':          aVal = a.patrols; bVal = b.patrols; break
         case 'hikersSeen':       aVal = a.hikersSeen; bVal = b.hikersSeen; break
@@ -61,22 +124,37 @@ export function TrailCoverageList({
       const cmp = typeof aVal === 'string'
         ? aVal.localeCompare(bVal as string)
         : (aVal as number) - (bVal as number)
-      return sort.dir === 'asc' ? cmp : -cmp
+      return sortDir === 'asc' ? cmp : -cmp
     })
-  }, [data, sort])
+  }, [data, sortKey, sortDir])
 
   const total = sorted.length
   const visible = sorted.slice(0, loadedCount)
   const hasMore = loadedCount < total
 
+  // Reset pagination when the underlying dataset or page size changes — not when
+  // remounting with a restored sort after opening a trail detail.
   useEffect(() => {
+    if (skipNextDataReset.current) {
+      skipNextDataReset.current = false
+      setLoadedCount(c => Math.min(Math.max(c, pageSize), sorted.length || pageSize))
+      return
+    }
     setLoadedCount(Math.min(pageSize, sorted.length))
     setScrollEndReached(false)
-  }, [data, pageSize, sort.key, sort.dir, sorted.length])
+  }, [data, pageSize, sorted.length])
 
   const handleSort = (key: TrailCoverageSortKey) => {
     const newDir: SortDir = sort.key === key && sort.dir === 'desc' ? 'asc' : 'desc'
-    setSort({ key, dir: newDir })
+    setView(v => ({
+      ...sanitizeCoverageViewState(v),
+      sortKey: key,
+      sortDir: newDir,
+      loadedCount: pageSize,
+      scrollTop: 0,
+    }))
+    setLoadedCount(Math.min(pageSize, data.length))
+    setScrollEndReached(false)
     onSortChange?.(key, newDir)
   }
 
