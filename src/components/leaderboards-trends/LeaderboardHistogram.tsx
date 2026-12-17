@@ -239,9 +239,9 @@ function SingleHistogramChart({
           </div>
 
           {/* Summary stats */}
-          <div className="mt-3 pt-3 border-t border-stone-100 dark:border-stone-800 flex flex-wrap gap-x-5 gap-y-1.5">
+          <div className="mt-3 pt-3 border-t border-stone-100 dark:border-stone-800 flex flex-col sm:flex-row sm:flex-wrap gap-x-5 gap-y-1.5">
             {median !== null && (
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+              <p className="text-[13.75px] leading-snug text-stone-500 dark:text-stone-400 min-w-0">
                 Median:{' '}
                 <span className="font-semibold text-stone-700 dark:text-stone-300">
                   {fmtVal(median, isFloat)} {unit}
@@ -249,7 +249,7 @@ function SingleHistogramChart({
               </p>
             )}
             {isAuthenticated && userHasData && aheadOfPct !== null && (
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+              <p className="text-[13.75px] leading-snug text-stone-500 dark:text-stone-400 min-w-0">
                 You're ahead of{' '}
                 <span className="font-semibold text-emerald-600 dark:text-emerald-400">
                   {aheadOfPct}%
