@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDown, ArrowUp, CalendarDays, ChevronDown, Clock, ExternalLink, Users } from 'lucide-react'
+import { ArrowDown, ArrowUp, CalendarDays, ChevronDown, Clock, Users } from 'lucide-react'
 import { memberLinkUrl } from '../../lib/memberLink'
 import { usePersistedViewState } from '../../lib/persistedViewState'
 import type { ScheduleEntry, ScheduleMemberOption } from '../../types/schedule'
@@ -66,6 +66,13 @@ const segmentInactive = 'text-stone-500 dark:text-stone-400 hover:text-stone-800
 
 function reportUrl(reportId: number): string {
   return `https://clrdvol.org/groups/index.php?option=com_fs&view=report&Itemid=136&id=${reportId}`
+}
+
+/** Same display format as Trail Detail / Trail Coverage patrol tables. */
+function formatDate(iso: string) {
+  return new Date(iso + 'T12:00:00').toLocaleDateString('en-US', {
+    month: 'short', day: 'numeric', year: 'numeric',
+  })
 }
 
 // ─── KPI helpers ─────────────────────────────────────────────────────────────
@@ -354,8 +361,8 @@ export function Schedule({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-stone-200 dark:border-stone-800">
-                {/* Activity Date — always shown */}
-                <SortableTh col="activityDate" label="Activity Date" />
+                {/* Date / ID — always shown; matches Trail Detail patrols */}
+                <SortableTh col="activityDate" label="Date / ID" />
                 {cols.scheduleId    && <SortableTh col="scheduleId"     label="Schedule #" />}
                 {cols.trail         && <SortableTh col="wksiteName"     label="Trail" />}
                 {cols.activityType  && <SortableTh col="activityType"   label="Type" />}
@@ -388,7 +395,7 @@ export function Schedule({
                     }
                     role={rowOpensReport ? 'link' : undefined}
                     tabIndex={rowOpensReport ? 0 : undefined}
-                    aria-label={rowOpensReport ? `Open report for ${s.activityDate}` : undefined}
+                    aria-label={rowOpensReport ? `Open report for ${formatDate(s.activityDate)}` : undefined}
                     onClick={rowOpensReport ? () => openReport(s.reportId!) : undefined}
                     onKeyDown={rowOpensReport ? (e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -397,35 +404,34 @@ export function Schedule({
                       }
                     } : undefined}
                   >
-                    <td className="px-4 py-3 tabular-nums text-stone-600 dark:text-stone-400 whitespace-nowrap">
-                      {rowOpensReport ? (
-                        <span className="inline-flex items-center gap-1.5">
+                    <td className="px-3 sm:px-4 py-2.5 sm:py-3 text-xs text-stone-500 dark:text-stone-400 whitespace-nowrap align-top">
+                      <div>{formatDate(s.activityDate)}</div>
+                      {/* Completed: linked report ID. Upcoming: schedule ID (no clrdvol schedule URL in app). */}
+                      {view === 'completed' && s.reportId != null ? (
+                        <div className="text-[10px] tabular-nums mt-0.5">
                           <a
-                            href={reportUrl(s.reportId!)}
+                            href={reportUrl(s.reportId)}
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={stopRowNav}
-                            className="text-emerald-600 dark:text-emerald-400 hover:underline underline-offset-2 transition-colors"
+                            className="text-emerald-700 dark:text-emerald-400 hover:underline underline-offset-2"
                           >
-                            {s.activityDate}
+                            #{s.reportId}
                           </a>
-                          <ExternalLink
-                            className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
-                            strokeWidth={1.75}
-                            aria-hidden
-                          />
-                        </span>
-                      ) : (
-                        s.activityDate
-                      )}
+                        </div>
+                      ) : view === 'upcoming' ? (
+                        <div className="text-[10px] tabular-nums mt-0.5 text-emerald-700 dark:text-emerald-400">
+                          #{s.scheduleId}
+                        </div>
+                      ) : null}
                     </td>
                     {cols.scheduleId && (
-                      <td className="px-4 py-3 tabular-nums text-stone-700 dark:text-stone-300 font-medium">
+                      <td className="px-3 sm:px-4 py-2.5 sm:py-3 tabular-nums text-stone-700 dark:text-stone-300 font-medium align-top">
                         {s.scheduleId}
                       </td>
                     )}
                     {cols.trail && (
-                      <td className="px-4 py-3 text-stone-800 dark:text-stone-200">
+                      <td className="px-3 sm:px-4 py-2.5 sm:py-3 text-stone-800 dark:text-stone-200 align-top">
                         {s.wksiteName
                           ? s.wksiteId
                             ? <Link to={`/trails?trail=w${s.wksiteId}`} onClick={stopRowNav} className="text-emerald-600 dark:text-emerald-400 hover:underline">{s.wksiteName}</Link>
@@ -434,17 +440,17 @@ export function Schedule({
                       </td>
                     )}
                     {cols.activityType && (
-                      <td className="px-4 py-3 text-stone-600 dark:text-stone-400">
+                      <td className="px-3 sm:px-4 py-2.5 sm:py-3 text-stone-600 dark:text-stone-400 align-top">
                         {s.activityType ?? <span className="text-stone-300 dark:text-stone-600">—</span>}
                       </td>
                     )}
                     {cols.activityMethod && (
-                      <td className="px-4 py-3 text-stone-600 dark:text-stone-400">
+                      <td className="px-3 sm:px-4 py-2.5 sm:py-3 text-stone-600 dark:text-stone-400 align-top">
                         {s.activityMethod ?? <span className="text-stone-300 dark:text-stone-600">—</span>}
                       </td>
                     )}
                     {cols.members && (
-                      <td className="px-4 py-3 text-stone-600 dark:text-stone-400">
+                      <td className="px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm text-stone-600 dark:text-stone-400 break-words max-w-[11rem] sm:max-w-none align-top">
                         {s.members.length > 0
                           ? s.members.map((name, i) => (
                               <span key={name}>
@@ -459,7 +465,7 @@ export function Schedule({
                       </td>
                     )}
                     {cols.author && (
-                      <td className="px-4 py-3 text-stone-600 dark:text-stone-400">
+                      <td className="px-3 sm:px-4 py-2.5 sm:py-3 text-stone-600 dark:text-stone-400 align-top">
                         {s.schedulerName
                           ? <Link to={memberLinkUrl({ name: s.schedulerName })} onClick={stopRowNav} className="text-emerald-700 dark:text-emerald-400 hover:underline">{s.schedulerName}</Link>
                           : <span className="text-stone-300 dark:text-stone-600">—</span>}
