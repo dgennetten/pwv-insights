@@ -27,7 +27,23 @@ What it does each run:
    (absent = cancelled upstream → deleted locally) and for the member list of any schedule
    it still contains (a member removed upstream is removed locally too).
 3. **Applies** the SQL to `pwvinsights` on `mysql.gennetten.com`.
-4. Logs all output to `/home/dgennetten/db-repair/cron.log` on DreamHost.
+4. **Backfills** schedule↔report links (`db/backfill-schedule-report-links.php --apply`).
+   AWS dumps leave `t_schedule.ReportID` and `t_report.ScheduleID` empty for completed
+   history (schedules are purged when filed; report `ScheduleID` is unused upstream).
+   The backfill reconstructs links from date / trail / roster / report writer and writes
+   both columns. Dump upserts **null-preserve** those columns so the next nightly sync
+   does not wipe them. My Schedule Completed uses the same matcher at read time even
+   before a backfill runs.
+5. Logs all output to `/home/dgennetten/db-repair/cron.log` on DreamHost.
+
+### Manual schedule↔report backfill
+
+On DreamHost (needs `php/api/config.secret.php`):
+
+```bash
+php ~/db-repair/db/backfill-schedule-report-links.php          # dry-run
+php ~/db-repair/db/backfill-schedule-report-links.php --apply  # write
+```
 
 ### Gap window
 
