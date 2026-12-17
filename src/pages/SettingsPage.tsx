@@ -9,6 +9,8 @@ import {
   type DashboardKpiPrefs,
   type TrailDetailPrefs,
   type ScheduleColumnsPrefs,
+  type MembersHighlightMode,
+  type MembersHighlightPrefs,
 } from '../types/settings'
 import { getStoredTheme, setStoredTheme, applyTheme, type Theme } from '../lib/theme'
 import { getLoggerSettings, saveLoggerSettings, type LoggerSettings } from '../lib/loggerSettings'
@@ -176,6 +178,15 @@ export function SettingsPage() {
 
   const updateScheduleColumns = (key: keyof ScheduleColumnsPrefs, value: boolean) => {
     const next = { ...prefs, scheduleColumns: { ...prefs.scheduleColumns, [key]: value } }
+    setPrefs(next)
+    scheduleSave(next)
+  }
+
+  const updateMembersHighlight = (patch: Partial<MembersHighlightPrefs>) => {
+    const next = {
+      ...prefs,
+      membersHighlight: { ...prefs.membersHighlight, ...patch },
+    }
     setPrefs(next)
     scheduleSave(next)
   }
@@ -380,6 +391,19 @@ export function SettingsPage() {
                 <PrefRow label="Volunteer Hours"    checked={prefs.dashboardKpi.volunteerHours}   onChange={v => updateKpi('volunteerHours', v)} />
               </SectionCard>
 
+              {/* ── My Schedule (above Trails per product request) ──── */}
+              <SectionCard
+                title="My Schedule"
+                description="Choose which columns appear in the My Schedule table."
+              >
+                <PrefRow label="Schedule #"    checked={prefs.scheduleColumns.scheduleId}      onChange={v => updateScheduleColumns('scheduleId', v)} />
+                <PrefRow label="Trail"         checked={prefs.scheduleColumns.trail}           onChange={v => updateScheduleColumns('trail', v)} />
+                <PrefRow label="Type"          checked={prefs.scheduleColumns.activityType}    onChange={v => updateScheduleColumns('activityType', v)} />
+                <PrefRow label="Method"        checked={prefs.scheduleColumns.activityMethod}  onChange={v => updateScheduleColumns('activityMethod', v)} />
+                <PrefRow label="Members"       checked={prefs.scheduleColumns.members}         onChange={v => updateScheduleColumns('members', v)} />
+                <PrefRow label="Author"        checked={prefs.scheduleColumns.author}          onChange={v => updateScheduleColumns('author', v)} />
+              </SectionCard>
+
               {/* ── Trails ──────────────────────────────────────────── */}
               <SectionCard
                 title="Trails"
@@ -391,17 +415,41 @@ export function SettingsPage() {
                 <PrefRow label="Contact Efficiency" checked={prefs.trailDetail.patrolEfficiency}  onChange={v => updateTrailDetail('patrolEfficiency', v)} />
               </SectionCard>
 
-              {/* ── My Schedule ─────────────────────────────────────── */}
+              {/* ── Members (after page-scoped cards; controls Members page) */}
               <SectionCard
-                title="My Schedule"
-                description="Choose which columns appear in the My Schedule table."
+                title="Members"
+                description="Show three highlighted members under the search bar on the Members page."
               >
-                <PrefRow label="Schedule #"    checked={prefs.scheduleColumns.scheduleId}      onChange={v => updateScheduleColumns('scheduleId', v)} />
-                <PrefRow label="Trail"         checked={prefs.scheduleColumns.trail}           onChange={v => updateScheduleColumns('trail', v)} />
-                <PrefRow label="Type"          checked={prefs.scheduleColumns.activityType}    onChange={v => updateScheduleColumns('activityType', v)} />
-                <PrefRow label="Method"        checked={prefs.scheduleColumns.activityMethod}  onChange={v => updateScheduleColumns('activityMethod', v)} />
-                <PrefRow label="Members"       checked={prefs.scheduleColumns.members}         onChange={v => updateScheduleColumns('members', v)} />
-                <PrefRow label="Author"        checked={prefs.scheduleColumns.author}          onChange={v => updateScheduleColumns('author', v)} />
+                <PrefRow
+                  label="Highlight Members"
+                  checked={prefs.membersHighlight.enabled}
+                  onChange={v => updateMembersHighlight({ enabled: v })}
+                />
+                {prefs.membersHighlight.enabled && (
+                  <div className="py-3">
+                    <span className="text-sm text-stone-700 dark:text-stone-300">Highlight by</span>
+                    <div className="mt-2 flex flex-col sm:flex-row bg-stone-100 dark:bg-stone-800 rounded-lg p-0.5 gap-0.5">
+                      {([
+                        { value: 'random' as MembersHighlightMode, label: 'Random active' },
+                        { value: 'most_active' as MembersHighlightMode, label: 'Most active this season' },
+                        { value: 'recent' as MembersHighlightMode, label: 'Most recently active' },
+                      ]).map(({ value, label }) => (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() => updateMembersHighlight({ mode: value })}
+                          className={`flex-1 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                            prefs.membersHighlight.mode === value
+                              ? 'bg-white dark:bg-stone-700 text-stone-900 dark:text-stone-100 shadow-sm'
+                              : 'text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-300'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </SectionCard>
 
               {/* Auto-save status — changes save on their own, so there's no

@@ -206,6 +206,40 @@ export async function fetchMemberLookup(token: string, memberId: number): Promis
   return data.member
 }
 
+export type MemberHighlightMode = 'random' | 'most_active' | 'recent'
+
+export interface MemberHighlight {
+  memberId: number
+  fullName: string
+  firstName: string
+  lastName: string
+  photoUrl: string | null
+  patrolDays: number
+  totalHours: number
+  lastPatrolDate: string | null
+  lastActivityType: string | null
+}
+
+export async function fetchMemberHighlights(
+  token: string,
+  mode: MemberHighlightMode
+): Promise<MemberHighlight[]> {
+  const res = await fetch('/api/user/member-highlights.php', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, mode }),
+  })
+  const data = (await res.json()) as {
+    success?: boolean
+    members?: MemberHighlight[]
+    error?: string
+  }
+  if (!res.ok || !data.success) {
+    throw new Error(data.error ?? `HTTP ${res.status}`)
+  }
+  return Array.isArray(data.members) ? data.members : []
+}
+
 // ── Trial access ─────────────────────────────────────────────────────────────
 
 export interface TrialLoginResult {

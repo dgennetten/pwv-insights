@@ -54,9 +54,15 @@ if (!is_array($raw)) {
 
 $bool = fn($v) => (bool) $v;
 
-$dashKpiRaw  = $raw['dashboardKpi']    ?? [];
-$trailRaw    = $raw['trailDetail']     ?? [];
-$schedColRaw = $raw['scheduleColumns'] ?? [];
+$dashKpiRaw  = $raw['dashboardKpi']      ?? [];
+$trailRaw    = $raw['trailDetail']       ?? [];
+$schedColRaw = $raw['scheduleColumns']   ?? [];
+$membersRaw  = $raw['membersHighlight']  ?? [];
+
+$highlightMode = (string) ($membersRaw['mode'] ?? 'random');
+if (!in_array($highlightMode, ['random', 'most_active', 'recent'], true)) {
+  $highlightMode = 'random';
+}
 
 $prefs = [
   'dashboardKpi' => [
@@ -85,6 +91,10 @@ $prefs = [
     'activityMethod' => $bool($schedColRaw['activityMethod'] ?? false),
     'members'        => $bool($schedColRaw['members']        ?? false),
     'author'         => $bool($schedColRaw['author']         ?? false),
+  ],
+  'membersHighlight' => [
+    'enabled' => $bool($membersRaw['enabled'] ?? true),
+    'mode'    => $highlightMode,
   ],
 ];
 

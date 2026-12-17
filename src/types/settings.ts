@@ -35,10 +35,20 @@ export interface ScheduleColumnsPrefs {
   author: boolean
 }
 
+/** How to pick the three highlighted members on the Members page. */
+export type MembersHighlightMode = 'random' | 'most_active' | 'recent'
+
+export interface MembersHighlightPrefs {
+  /** When true, show three highlighted members under the Members search bar. */
+  enabled: boolean
+  mode: MembersHighlightMode
+}
+
 export interface UserPreferences {
   dashboardKpi: DashboardKpiPrefs
   trailDetail: TrailDetailPrefs
   scheduleColumns: ScheduleColumnsPrefs
+  membersHighlight: MembersHighlightPrefs
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
@@ -69,6 +79,10 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
     members: false,
     author: false,
   },
+  membersHighlight: {
+    enabled: true,
+    mode: 'random',
+  },
 }
 
 /** Deep-merges a partial prefs payload with defaults so missing keys are always filled. */
@@ -77,5 +91,6 @@ export function mergeWithDefaults(partial: Partial<UserPreferences>): UserPrefer
     dashboardKpi: { ...DEFAULT_PREFERENCES.dashboardKpi, ...partial.dashboardKpi },
     trailDetail:  { ...DEFAULT_PREFERENCES.trailDetail,  ...partial.trailDetail },
     scheduleColumns: { ...DEFAULT_PREFERENCES.scheduleColumns, ...partial.scheduleColumns },
+    membersHighlight: { ...DEFAULT_PREFERENCES.membersHighlight, ...partial.membersHighlight },
   }
 }
