@@ -8,6 +8,7 @@ import {
   type MemberLookupResult,
   type MemberSearchResult,
 } from '../../services/authService'
+import { ClearableSearchInput } from '../ClearableSearchInput'
 import { fetchUserPreferences, getLocalPreferences } from '../../services/settingsService'
 import type { MembersHighlightMode, MembersHighlightPrefs } from '../../types/settings'
 import { DEFAULT_PREFERENCES } from '../../types/settings'
@@ -422,17 +423,22 @@ export function MemberLookupPanel({
       </h3>
       <div className="flex items-start gap-2">
         <div className="relative flex-1 max-w-sm">
-          <input
-            type="text"
+          <ClearableSearchInput
             value={query}
-            onChange={e => {
-              setQuery(e.target.value)
+            onChange={v => {
+              setQuery(v)
               setSelected(null)
               setLookupResult(null)
               setLookupError(null)
             }}
+            onClear={() => {
+              setQuery('')
+              setSelected(null)
+              setLookupResult(null)
+              setLookupError(null)
+              setResults([])
+            }}
             placeholder="Member name or email…"
-            className="w-full text-sm border border-stone-300 dark:border-stone-700 rounded-lg px-3 py-1.5 bg-white dark:bg-stone-800 text-stone-800 dark:text-stone-200 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
             onKeyDown={e => {
               if (e.key !== 'Enter') return
               if (selected) {

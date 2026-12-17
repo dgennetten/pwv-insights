@@ -19,6 +19,7 @@ import {
   type TrailLogRow,
 } from '../services/authService'
 import { TrialLinksCard } from '../components/admin/TrialLinksCard'
+import { ClearableSearchInput } from '../components/ClearableSearchInput'
 import { trailLogPersonId } from '../lib/trailLogId'
 
 function formatLoginDate(ms: number): string {
@@ -420,17 +421,22 @@ export function AdminPage() {
             </h3>
             <div className="flex items-start gap-2">
               <div className="relative flex-1 max-w-sm">
-                <input
-                  type="text"
+                <ClearableSearchInput
                   value={authQuery}
-                  onChange={e => {
-                    setAuthQuery(e.target.value)
+                  onChange={v => {
+                    setAuthQuery(v)
                     setSelectedMember(null)
                     setLookupResult(null)
                     setLookupError(null)
                   }}
+                  onClear={() => {
+                    setAuthQuery('')
+                    setSelectedMember(null)
+                    setLookupResult(null)
+                    setLookupError(null)
+                    setAuthResults([])
+                  }}
                   placeholder="Member name or email…"
-                  className="w-full text-sm border border-stone-300 dark:border-stone-700 rounded-lg px-3 py-1.5 bg-white dark:bg-stone-800 text-stone-800 dark:text-stone-200 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
                 />
                 {authResults.length > 0 && selectedMember === null && (
                   <ul className="absolute z-10 mt-1 w-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg shadow-lg overflow-hidden">
