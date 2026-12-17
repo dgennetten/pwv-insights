@@ -5,8 +5,9 @@
  *
  * "Active" = at least one non-draft, non-unofficial PWV patrol this season
  * (same season-to-date window as leaderboards timeRange=year: Oct 1 → today).
- * Stats and photos are limited to what signed-in members can already see via
- * member-lookup (no DOB/contact PII beyond name + photo).
+ * Response fields are intentionally limited to name, photo, and activity stats.
+ * Never return BirthDate / dateOfBirth / age — those stay on admin member-lookup
+ * (and admin-gated user member-lookup) only.
  */
 require_once __DIR__ . '/../config.php';
 
