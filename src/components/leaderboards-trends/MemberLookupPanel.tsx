@@ -8,8 +8,6 @@ import {
   type MemberLookupResult,
   type MemberSearchResult,
 } from '../../services/authService'
-import { useAuth } from '../../contexts/AuthContext'
-import { canAccessAdminPage } from '../../lib/adminAccess'
 import { fetchUserPreferences, getLocalPreferences } from '../../services/settingsService'
 import type { MembersHighlightMode, MembersHighlightPrefs } from '../../types/settings'
 import { DEFAULT_PREFERENCES } from '../../types/settings'
@@ -232,9 +230,6 @@ function MemberHighlights({
 }
 
 function MemberCard({ result }: { result: MemberLookupResult }) {
-  const { user } = useAuth()
-  // DOB/age are admin-only PII (same gate as Admin member lookup / user member-lookup.php).
-  const showDob = canAccessAdminPage(user?.email)
   const addrLine1 = result.address ?? null
   const addrLine2 =
     [result.city, result.state].filter(Boolean).join(', ') +
@@ -315,17 +310,6 @@ function MemberCard({ result }: { result: MemberLookupResult }) {
           <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 mb-0.5">Last Patrol</p>
           <p className="text-sm text-stone-700 dark:text-stone-200">{result.lastPatrolDate ?? '—'}</p>
         </div>
-        {showDob && (result.dateOfBirth || result.age !== null) && (
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 mb-0.5">Date of Birth</p>
-            <p className="text-sm text-stone-700 dark:text-stone-200">
-              {result.dateOfBirth ?? '—'}
-              {result.age !== null && (
-                <span className="ml-1.5 text-stone-400 dark:text-stone-500">({result.age} yrs)</span>
-              )}
-            </p>
-          </div>
-        )}
       </div>
 
       <MemberSeasonActivity memberId={result.memberId} />
