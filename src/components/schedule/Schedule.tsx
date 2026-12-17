@@ -398,16 +398,26 @@ export function Schedule({
                     } : undefined}
                   >
                     <td className="px-4 py-3 tabular-nums text-stone-600 dark:text-stone-400 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1.5">
-                        {s.activityDate}
-                        {rowOpensReport && (
+                      {rowOpensReport ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <a
+                            href={reportUrl(s.reportId!)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={stopRowNav}
+                            className="text-emerald-600 dark:text-emerald-400 hover:underline underline-offset-2 transition-colors"
+                          >
+                            {s.activityDate}
+                          </a>
                           <ExternalLink
                             className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
                             strokeWidth={1.75}
                             aria-hidden
                           />
-                        )}
-                      </span>
+                        </span>
+                      ) : (
+                        s.activityDate
+                      )}
                     </td>
                     {cols.scheduleId && (
                       <td className="px-4 py-3 tabular-nums text-stone-700 dark:text-stone-300 font-medium">
