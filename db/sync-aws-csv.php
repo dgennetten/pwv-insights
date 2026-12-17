@@ -328,7 +328,7 @@ if (!$opts['skip-report']) {
           NumContacted    = VALUES(NumContacted),
           TrailConditions = VALUES(TrailConditions),
           Comment         = VALUES(Comment),
-          ScheduleID      = VALUES(ScheduleID),
+          ScheduleID      = COALESCE(NULLIF(VALUES(ScheduleID), 0), ScheduleID),
           IsDraft         = VALUES(IsDraft),
           IsUnofficial    = VALUES(IsUnofficial),
           ReviewStatusID  = VALUES(ReviewStatusID)

@@ -149,7 +149,23 @@ for attempt in 1 2 3; do
   fi
 done
 
-# ── Step 7: confirm final row counts ─────────────────────────────────────────
+# ── Step 7: backfill schedule↔report links ───────────────────────────────────
+# Completed schedules keep ReportID NULL (AWS purges them when filed). Reconstruct
+# links locally and preserve them across subsequent dump upserts.
+
+BACKFILL="$DB_DIR/backfill-schedule-report-links.php"
+if [[ -f "$BACKFILL" ]] && command -v php >/dev/null 2>&1; then
+  echo "▶  Backfilling schedule↔report links…"
+  if php "$BACKFILL" --apply; then
+    echo "   ✓ schedule report-link backfill done"
+  else
+    echo "   WARNING: schedule report-link backfill failed — continuing" >&2
+  fi
+else
+  echo "▶  Skipping schedule report-link backfill (php or script missing)"
+fi
+
+# ── Step 8: confirm final row counts ─────────────────────────────────────────
 
 echo ""
 echo "▶  New pwvinsights state:"
@@ -160,9 +176,13 @@ mysql_cmd "$DB_NAME" --table -e "
   UNION ALL SELECT 't_schedule',        COUNT(*) FROM t_schedule
   UNION ALL SELECT 't_schedule_member', COUNT(*) FROM t_schedule_member;
   SELECT CONCAT('Last t_report ID: ', MAX(ReportID)) AS info FROM t_report;
+  SELECT
+    SUM(CASE WHEN ActivityDate < CURDATE() AND ReportID IS NOT NULL AND ReportID <> 0 THEN 1 ELSE 0 END) AS completed_with_report,
+    SUM(CASE WHEN ActivityDate < CURDATE() AND (ReportID IS NULL OR ReportID = 0) THEN 1 ELSE 0 END) AS completed_without_report
+  FROM t_schedule WHERE GroupID = 10;
 "
 
-# ── Step 8: clean up decompressed SQL (keep .gz for re-runs) ─────────────────
+# ── Step 9: clean up decompressed SQL (keep .gz for re-runs) ─────────────────
 
 echo "▶  Cleaning up decompressed SQL…"
 rm -f "$LOCAL_SQL"

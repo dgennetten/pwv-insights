@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDown, ArrowUp, CalendarDays, ChevronDown, Clock, Users } from 'lucide-react'
+import { ArrowDown, ArrowUp, CalendarDays, ChevronDown, Clock, ExternalLink, Users } from 'lucide-react'
 import { memberLinkUrl } from '../../lib/memberLink'
 import { usePersistedViewState } from '../../lib/persistedViewState'
 import type { ScheduleEntry, ScheduleMemberOption } from '../../types/schedule'
@@ -281,6 +281,14 @@ export function Schedule({
     (cols.activityType ? 1 : 0) + (cols.activityMethod ? 1 : 0) +
     (cols.members ? 1 : 0) + (cols.author ? 1 : 0)
 
+  const openReport = (reportId: number) => {
+    window.open(reportUrl(reportId), '_blank', 'noopener,noreferrer')
+  }
+
+  const stopRowNav = (e: React.SyntheticEvent) => {
+    e.stopPropagation()
+  }
+
   return (
     <div className="min-h-full bg-stone-50 dark:bg-stone-950 p-4 md:p-6 lg:p-8">
 
@@ -368,21 +376,38 @@ export function Schedule({
                   </td>
                 </tr>
               ) : (
-                sorted.map(s => (
-                  <tr key={s.scheduleId} className="hover:bg-stone-50 dark:hover:bg-stone-800/50 transition-colors">
+                sorted.map(s => {
+                  const rowOpensReport = view === 'completed' && s.reportId != null
+                  return (
+                  <tr
+                    key={s.scheduleId}
+                    className={
+                      rowOpensReport
+                        ? 'cursor-pointer transition-colors hover:bg-emerald-50/80 dark:hover:bg-emerald-950/30 active:bg-emerald-100/80 dark:active:bg-emerald-900/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-600'
+                        : 'hover:bg-stone-50 dark:hover:bg-stone-800/50 transition-colors'
+                    }
+                    role={rowOpensReport ? 'link' : undefined}
+                    tabIndex={rowOpensReport ? 0 : undefined}
+                    aria-label={rowOpensReport ? `Open report for ${s.activityDate}` : undefined}
+                    onClick={rowOpensReport ? () => openReport(s.reportId!) : undefined}
+                    onKeyDown={rowOpensReport ? (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        openReport(s.reportId!)
+                      }
+                    } : undefined}
+                  >
                     <td className="px-4 py-3 tabular-nums text-stone-600 dark:text-stone-400 whitespace-nowrap">
-                      {s.reportId != null ? (
-                        <a
-                          href={reportUrl(s.reportId)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-emerald-600 dark:text-emerald-400 hover:underline underline-offset-2 transition-colors"
-                        >
-                          {s.activityDate}
-                        </a>
-                      ) : (
-                        s.activityDate
-                      )}
+                      <span className="inline-flex items-center gap-1.5">
+                        {s.activityDate}
+                        {rowOpensReport && (
+                          <ExternalLink
+                            className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
+                            strokeWidth={1.75}
+                            aria-hidden
+                          />
+                        )}
+                      </span>
                     </td>
                     {cols.scheduleId && (
                       <td className="px-4 py-3 tabular-nums text-stone-700 dark:text-stone-300 font-medium">
@@ -393,7 +418,7 @@ export function Schedule({
                       <td className="px-4 py-3 text-stone-800 dark:text-stone-200">
                         {s.wksiteName
                           ? s.wksiteId
-                            ? <Link to={`/trails?trail=w${s.wksiteId}`} className="text-emerald-600 dark:text-emerald-400 hover:underline">{s.wksiteName}</Link>
+                            ? <Link to={`/trails?trail=w${s.wksiteId}`} onClick={stopRowNav} className="text-emerald-600 dark:text-emerald-400 hover:underline">{s.wksiteName}</Link>
                             : s.wksiteName
                           : <span className="text-stone-400 dark:text-stone-600 italic">Unknown</span>}
                       </td>
@@ -414,7 +439,7 @@ export function Schedule({
                           ? s.members.map((name, i) => (
                               <span key={name}>
                                 {i > 0 && ', '}
-                                <Link to={memberLinkUrl({ name })} className="text-emerald-700 dark:text-emerald-400 hover:underline">
+                                <Link to={memberLinkUrl({ name })} onClick={stopRowNav} className="text-emerald-700 dark:text-emerald-400 hover:underline">
                                   {name}
                                 </Link>
                               </span>
@@ -426,12 +451,13 @@ export function Schedule({
                     {cols.author && (
                       <td className="px-4 py-3 text-stone-600 dark:text-stone-400">
                         {s.schedulerName
-                          ? <Link to={memberLinkUrl({ name: s.schedulerName })} className="text-emerald-700 dark:text-emerald-400 hover:underline">{s.schedulerName}</Link>
+                          ? <Link to={memberLinkUrl({ name: s.schedulerName })} onClick={stopRowNav} className="text-emerald-700 dark:text-emerald-400 hover:underline">{s.schedulerName}</Link>
                           : <span className="text-stone-300 dark:text-stone-600">—</span>}
                       </td>
                     )}
                   </tr>
-                ))
+                  )
+                })
               )}
             </tbody>
           </table>

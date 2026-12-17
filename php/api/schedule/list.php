@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/report-link.inc.php';
 
 define('SCHEDULE_PWV_GROUP', 10);
 
@@ -28,10 +29,6 @@ try {
     $dateOp    = $view === 'upcoming' ? '>=' : '<';
     $dateOrder = $view === 'upcoming' ? 'ASC' : 'DESC';
 
-    // Resolve reportId for Completed links.
-    // Upstream purges a schedule once its report is filed, so local completed
-    // history usually keeps t_schedule.ReportID NULL. Prefer t_report.ScheduleID
-    // (canonical), then same date + trail + overlapping members.
     $stmt = $db->prepare("
         SELECT
             s.ScheduleID,
@@ -40,45 +37,15 @@ try {
             w.WksiteName,
             atype.ActTypeName,
             am.ActMethodName,
+            s.SchedulerID,
             CONCAT(sched.FirstName, ' ', sched.LastName)         AS SchedulerName,
-            COALESCE(
-                NULLIF(s.ReportID, 0),
-                (
-                    SELECT r.ReportID
-                    FROM t_report r
-                    WHERE r.ScheduleID = s.ScheduleID
-                      AND r.GroupID = ?
-                      AND (r.IsDraft IS NULL OR r.IsDraft = 0)
-                      AND (r.IsUnofficial IS NULL OR r.IsUnofficial = 0)
-                    ORDER BY r.ReportID DESC
-                    LIMIT 1
-                ),
-                (
-                    SELECT r.ReportID
-                    FROM t_report r
-                    WHERE r.GroupID = ?
-                      AND r.ActivityDate = s.ActivityDate
-                      AND r.WksiteID = s.WksiteID
-                      AND s.WksiteID IS NOT NULL
-                      AND (r.IsDraft IS NULL OR r.IsDraft = 0)
-                      AND (r.IsUnofficial IS NULL OR r.IsUnofficial = 0)
-                      AND EXISTS (
-                          SELECT 1
-                          FROM t_report_member rm
-                          INNER JOIN t_schedule_member smx
-                            ON smx.PersonID = rm.PersonID
-                           AND smx.ScheduleID = s.ScheduleID
-                          WHERE rm.ReportID = r.ReportID
-                      )
-                    ORDER BY r.ReportID DESC
-                    LIMIT 1
-                )
-            ) AS ReportID,
+            s.ReportID,
             GROUP_CONCAT(
                 DISTINCT CONCAT(m.FirstName, ' ', m.LastName)
                 ORDER BY m.LastName, m.FirstName
                 SEPARATOR ', '
-            ) AS MembersStr
+            ) AS MembersStr,
+            GROUP_CONCAT(DISTINCT sm.PersonID) AS MemberIdsStr
         FROM t_schedule s
         LEFT JOIN lu_worksite w         ON w.WksiteID      = s.WksiteID
         LEFT JOIN lu_activity_type atype ON atype.ActTypeID   = s.ActTypeID
@@ -96,32 +63,51 @@ try {
               )
           )
         GROUP BY s.ScheduleID, s.ActivityDate, s.WksiteID, w.WksiteName, atype.ActTypeName, am.ActMethodName,
-                 sched.FirstName, sched.LastName, s.ReportID
+                 s.SchedulerID, sched.FirstName, sched.LastName, s.ReportID
         ORDER BY s.ActivityDate $dateOrder, s.ScheduleID $dateOrder
     ");
-    $stmt->execute([
-        SCHEDULE_PWV_GROUP,
-        SCHEDULE_PWV_GROUP,
-        SCHEDULE_PWV_GROUP,
-        $personId,
-        $personId,
-    ]);
+    $stmt->execute([SCHEDULE_PWV_GROUP, $personId, $personId]);
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-    $schedules = array_map(static function (array $row): array {
+    // Reconstruct report links for completed history (stored ReportID is usually null).
+    $resolveInput = [];
+    foreach ($rows as $row) {
+        $memberIds = [];
+        if (!empty($row['MemberIdsStr'])) {
+            foreach (explode(',', $row['MemberIdsStr']) as $id) {
+                $id = (int) trim($id);
+                if ($id > 0) {
+                    $memberIds[] = $id;
+                }
+            }
+        }
+        $resolveInput[] = [
+            'ScheduleID'   => (int) $row['ScheduleID'],
+            'ActivityDate' => $row['ActivityDate'],
+            'WksiteID'     => $row['WksiteID'],
+            'SchedulerID'  => $row['SchedulerID'],
+            'ReportID'     => $row['ReportID'],
+            'MemberIds'    => $memberIds,
+        ];
+    }
+    $resolved = resolveScheduleReportLinks($db, $resolveInput, SCHEDULE_PWV_GROUP);
+
+    $schedules = array_map(static function (array $row) use ($resolved): array {
         $members = [];
         if ($row['MembersStr'] !== null && $row['MembersStr'] !== '') {
             $members = array_values(array_filter(array_map('trim', explode(',', $row['MembersStr']))));
         }
+        $sid = (int) $row['ScheduleID'];
+        $reportId = $resolved[$sid] ?? null;
         return [
-            'scheduleId'    => (int) $row['ScheduleID'],
+            'scheduleId'    => $sid,
             'activityDate'  => $row['ActivityDate'],
             'wksiteId'      => $row['WksiteID'] !== null ? (int)$row['WksiteID'] : null,
             'wksiteName'    => $row['WksiteName']    ?? null,
             'activityType'  => $row['ActTypeName']   ?? null,
             'activityMethod'=> $row['ActMethodName'] ?? null,
             'schedulerName' => $row['SchedulerName'] ?? null,
-            'reportId'      => $row['ReportID'] !== null ? (int)$row['ReportID'] : null,
+            'reportId'      => $reportId !== null ? (int) $reportId : null,
             'members'       => $members,
         ];
     }, $rows);

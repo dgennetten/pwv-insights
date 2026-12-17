@@ -110,14 +110,22 @@ get_pk_columns() {
 # Build the ON DUPLICATE KEY UPDATE clause.
 # $1: comma-separated column names
 # $2: pipe-separated names to exclude (typically PKs + DreamHost-only columns)
+# $3: pipe-separated names to null-preserve:
+#     col = COALESCE(NULLIF(VALUES(col),0), col) so empty dump values don't wipe
+#     locally reconstructed schedule↔report links.
 build_dup_update() {
   local cols="$1"
   local exclude="${2:-}"
+  local null_preserve="${3:-}"
   local result=""
   IFS=',' read -ra arr <<< "$cols"
   for col in "${arr[@]}"; do
     [[ "|${exclude}|" == *"|${col}|"* ]] && continue
-    result="${result:+$result,}\`${col}\`=VALUES(\`${col}\`)"
+    if [[ "|${null_preserve}|" == *"|${col}|"* ]]; then
+      result="${result:+$result,}\`${col}\`=COALESCE(NULLIF(VALUES(\`${col}\`),0), \`${col}\`)"
+    else
+      result="${result:+$result,}\`${col}\`=VALUES(\`${col}\`)"
+    fi
   done
   echo "$result"
 }
@@ -125,9 +133,11 @@ build_dup_update() {
 # Emit upsert SQL for a single table.
 # $1: table name
 # $2: pipe-separated extra columns to exclude from ON DUPLICATE KEY UPDATE
+# $3: pipe-separated null-preserve columns (see build_dup_update)
 emit_upsert() {
   local table="$1"
   local extra_exclude="${2:-}"
+  local null_preserve="${3:-}"
 
   local cols
   cols=$(get_columns "$table")
@@ -148,7 +158,7 @@ emit_upsert() {
   col_list=$(echo "$cols" | sed "s/,/\`,\`/g; s/^/\`/; s/$/\`/")
 
   local upd
-  upd=$(build_dup_update "$cols" "$exclude")
+  upd=$(build_dup_update "$cols" "$exclude" "$null_preserve")
 
   if [[ -z "$upd" ]]; then
     echo "-- WARNING: No update columns for $table — using INSERT IGNORE"
@@ -251,7 +261,9 @@ MG_SQL
 
   echo ""
   echo "-- ── t_report ────────────────────────────────────────────────────────────────"
-  emit_upsert "t_report"
+  # Preserve locally backfilled ScheduleID when the dump still has NULL/0
+  # (AWS dumps currently leave ScheduleID empty for all reports).
+  emit_upsert "t_report" "" "ScheduleID"
   echo "COMMIT;"
 
   echo ""
@@ -270,7 +282,8 @@ MG_SQL
   # (Plain upsert leaves removed members behind; a full delete+reinsert wipes
   # the accumulated history.  This does neither.)
   if grep -q "^CREATE TABLE \`t_schedule\`" "$DUMP"; then
-    sched_upd=$(build_dup_update "$(get_columns t_schedule)" "ScheduleID")
+    # Preserve locally backfilled ReportID when the dump still has NULL/0.
+    sched_upd=$(build_dup_update "$(get_columns t_schedule)" "ScheduleID" "ReportID")
     smem_upd=$(build_dup_update "$(get_columns t_schedule_member)" "ScheduleID|PersonID")
     echo "DROP TEMPORARY TABLE IF EXISTS \`_dump_schedule\`;"
     echo "DROP TEMPORARY TABLE IF EXISTS \`_dump_schedule_member\`;"
