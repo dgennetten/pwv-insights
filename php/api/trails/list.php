@@ -281,11 +281,13 @@ try {
             r.WksiteID,
             r.ReportID,
             r.ActivityDate,
+            atype.ActTypeName,
             COALESCE(GROUP_CONCAT(DISTINCT CONCAT(m.FirstName, ' ', m.LastName)
                 ORDER BY m.LastName SEPARATOR '|'), 'Unknown') AS MemberName,
             COALESCE(MAX(obs.HikersSeen),      0) AS HikersSeen,
             COALESCE(MAX(obs.HikersContacted), 0) AS HikersContacted
         FROM t_report r
+        LEFT JOIN lu_activity_type atype ON atype.ActTypeID = r.ActTypeID
         LEFT JOIN t_report_member rm ON rm.ReportID = r.ReportID
         LEFT JOIN t_member m ON m.PersonID = rm.$rmPid
         LEFT JOIN (
@@ -301,17 +303,19 @@ try {
           AND r.GroupID = ?
           AND (r.IsDraft     IS NULL OR r.IsDraft     = 0)
           AND (r.IsUnofficial IS NULL OR r.IsUnofficial = 0)
-        GROUP BY r.WksiteID, r.ReportID, r.ActivityDate
+        GROUP BY r.WksiteID, r.ReportID, r.ActivityDate, atype.ActTypeName
         ORDER BY r.WksiteID, r.ActivityDate DESC
     ");
     $stmt->execute([...$wksiteIds, $startDate, $endDate, TRAILS_PWV_GROUP]);
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
         $wid = (int)$row['WksiteID'];
         if (($historyCounts[$wid] ?? 0) >= 20) continue;
+        $typeName = isset($row['ActTypeName']) ? trim((string) $row['ActTypeName']) : '';
         $patrolHistory[$wid][] = [
             'reportId'        => (int)$row['ReportID'],
             'date'            => $row['ActivityDate'],
             'memberName'      => $row['MemberName'],
+            'activityType'    => $typeName !== '' ? $typeName : null,
             'hikersSeen'      => (int)$row['HikersSeen'],
             'hikersContacted' => (int)$row['HikersContacted'],
         ];

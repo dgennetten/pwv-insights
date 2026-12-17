@@ -175,6 +175,9 @@ function PatrolHistorySection({ history }: { history: Trail['patrolHistory'] }) 
                 <th className="text-left px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 min-w-[6rem]">
                   Member
                 </th>
+                <th className="text-left px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 whitespace-nowrap">
+                  Type
+                </th>
                 <th className="text-right px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 whitespace-nowrap">
                   Seen
                 </th>
@@ -208,6 +211,11 @@ function PatrolHistorySection({ history }: { history: Trail['patrolHistory'] }) 
                         </Link>
                       </span>
                     ))}
+                  </td>
+                  <td className="px-4 py-2.5 text-xs sm:text-sm text-stone-600 dark:text-stone-400 whitespace-nowrap align-top">
+                    {entry.activityType
+                      ? entry.activityType
+                      : <span className="text-stone-300 dark:text-stone-600">—</span>}
                   </td>
                   <td className="px-4 py-2.5 text-right text-xs sm:text-sm tabular-nums text-stone-600 dark:text-stone-400 whitespace-nowrap align-top">
                     {entry.hikersSeen}
