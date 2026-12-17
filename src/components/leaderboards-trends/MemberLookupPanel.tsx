@@ -143,23 +143,23 @@ function HighlightMemberCard({
     <button
       type="button"
       onClick={() => onSelect(member)}
-      className="w-full text-left flex items-center gap-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/50 p-3 hover:border-emerald-400 dark:hover:border-emerald-500 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+      className="w-full text-left flex flex-col items-center gap-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/50 p-3 hover:border-emerald-400 dark:hover:border-emerald-500 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
     >
       {member.photoUrl ? (
         <img
           src={member.photoUrl}
           alt=""
-          className="w-14 h-14 shrink-0 rounded-lg object-cover bg-stone-200 dark:bg-stone-700 border border-stone-200 dark:border-stone-600"
+          className="w-28 h-28 shrink-0 rounded-lg object-cover bg-stone-200 dark:bg-stone-700 border border-stone-200 dark:border-stone-600"
         />
       ) : (
         <div
-          className="w-14 h-14 shrink-0 rounded-lg bg-stone-200 dark:bg-stone-700 border border-stone-200 dark:border-stone-600 flex items-center justify-center text-sm font-semibold text-stone-500 dark:text-stone-400"
+          className="w-28 h-28 shrink-0 rounded-lg bg-stone-200 dark:bg-stone-700 border border-stone-200 dark:border-stone-600 flex items-center justify-center text-2xl font-semibold text-stone-500 dark:text-stone-400"
           aria-hidden
         >
           {initials}
         </div>
       )}
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 w-full text-center">
         <p className="text-sm font-semibold text-stone-800 dark:text-stone-100 truncate">
           {member.fullName || `${member.firstName} ${member.lastName}`.trim() || '—'}
         </p>
