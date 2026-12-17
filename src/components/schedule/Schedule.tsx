@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, CalendarDays, ChevronDown, Clock, Users } from 'lucide-react'
 import { memberLinkUrl } from '../../lib/memberLink'
+import { usePersistedViewState } from '../../lib/persistedViewState'
 import type { ScheduleEntry, ScheduleMemberOption } from '../../types/schedule'
 import type { ScheduleColumnsPrefs } from '../../types/settings'
 import { DEFAULT_PREFERENCES } from '../../types/settings'
@@ -22,6 +23,42 @@ export interface ScheduleProps {
 
 type SortCol = 'scheduleId' | 'activityDate' | 'wksiteName' | 'activityType' | 'activityMethod' | 'schedulerName'
 type SortDir = 'asc' | 'desc'
+
+const SORT_COLS: SortCol[] = [
+  'scheduleId', 'activityDate', 'wksiteName', 'activityType', 'activityMethod', 'schedulerName',
+]
+const VIEW_STATE_KEY = 'pwv-schedule-list-view-v1'
+
+interface ScheduleViewState {
+  sortCol: SortCol
+  sortDir: SortDir
+  /** Which upcoming/completed view the sort applies to — reset when the toggle changes. */
+  view: 'upcoming' | 'completed'
+}
+
+function defaultSortDirForView(view: 'upcoming' | 'completed'): SortDir {
+  return view === 'upcoming' ? 'asc' : 'desc'
+}
+
+function defaultScheduleViewState(view: 'upcoming' | 'completed'): ScheduleViewState {
+  return {
+    sortCol: 'activityDate',
+    sortDir: defaultSortDirForView(view),
+    view,
+  }
+}
+
+function sanitizeScheduleViewState(
+  raw: ScheduleViewState,
+  activeView: 'upcoming' | 'completed',
+): ScheduleViewState {
+  if (raw.view !== activeView) return defaultScheduleViewState(activeView)
+  return {
+    sortCol: SORT_COLS.includes(raw.sortCol) ? raw.sortCol : 'activityDate',
+    sortDir: raw.sortDir === 'asc' || raw.sortDir === 'desc' ? raw.sortDir : defaultSortDirForView(activeView),
+    view: activeView,
+  }
+}
 
 const segmentBase = 'px-3 py-1.5 text-xs font-medium transition-colors rounded-md'
 const segmentActive = 'bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 shadow-sm'
@@ -172,22 +209,33 @@ export function Schedule({
 }: ScheduleProps) {
   const cols = { ...DEFAULT_PREFERENCES.scheduleColumns, ...columnPrefs }
 
-  const defaultDir: SortDir = view === 'upcoming' ? 'asc' : 'desc'
-  const [sortCol, setSortCol] = useState<SortCol>('activityDate')
-  const [sortDir, setSortDir] = useState<SortDir>(defaultDir)
+  const [persisted, setPersisted] = usePersistedViewState(
+    VIEW_STATE_KEY,
+    defaultScheduleViewState(view),
+  )
+  const { sortCol, sortDir } = sanitizeScheduleViewState(persisted, view)
 
+  // When the user toggles Upcoming/Completed, reset sort to the natural order for that view.
   useEffect(() => {
-    setSortCol('activityDate')
-    setSortDir(view === 'upcoming' ? 'asc' : 'desc')
-  }, [view])
+    setPersisted(prev => {
+      if (prev.view === view) return prev
+      return defaultScheduleViewState(view)
+    })
+  }, [view, setPersisted])
 
   function handleSortClick(col: SortCol) {
-    if (sortCol === col) {
-      setSortDir(d => d === 'desc' ? 'asc' : 'desc')
-    } else {
-      setSortCol(col)
-      setSortDir(col === 'scheduleId' ? 'desc' : (view === 'upcoming' ? 'asc' : 'desc'))
-    }
+    setPersisted(v => {
+      const cur = sanitizeScheduleViewState(v, view)
+      if (cur.sortCol === col) {
+        return { ...cur, sortDir: cur.sortDir === 'desc' ? 'asc' : 'desc', view }
+      }
+      return {
+        ...cur,
+        sortCol: col,
+        sortDir: col === 'scheduleId' ? 'desc' : defaultSortDirForView(view),
+        view,
+      }
+    })
   }
 
   const sorted = [...schedules].sort((a, b) => {
