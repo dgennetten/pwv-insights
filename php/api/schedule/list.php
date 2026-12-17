@@ -28,6 +28,10 @@ try {
     $dateOp    = $view === 'upcoming' ? '>=' : '<';
     $dateOrder = $view === 'upcoming' ? 'ASC' : 'DESC';
 
+    // Resolve reportId for Completed links.
+    // Upstream purges a schedule once its report is filed, so local completed
+    // history usually keeps t_schedule.ReportID NULL. Prefer t_report.ScheduleID
+    // (canonical), then same date + trail + overlapping members.
     $stmt = $db->prepare("
         SELECT
             s.ScheduleID,
@@ -37,7 +41,39 @@ try {
             atype.ActTypeName,
             am.ActMethodName,
             CONCAT(sched.FirstName, ' ', sched.LastName)         AS SchedulerName,
-            s.ReportID,
+            COALESCE(
+                NULLIF(s.ReportID, 0),
+                (
+                    SELECT r.ReportID
+                    FROM t_report r
+                    WHERE r.ScheduleID = s.ScheduleID
+                      AND r.GroupID = ?
+                      AND (r.IsDraft IS NULL OR r.IsDraft = 0)
+                      AND (r.IsUnofficial IS NULL OR r.IsUnofficial = 0)
+                    ORDER BY r.ReportID DESC
+                    LIMIT 1
+                ),
+                (
+                    SELECT r.ReportID
+                    FROM t_report r
+                    WHERE r.GroupID = ?
+                      AND r.ActivityDate = s.ActivityDate
+                      AND r.WksiteID = s.WksiteID
+                      AND s.WksiteID IS NOT NULL
+                      AND (r.IsDraft IS NULL OR r.IsDraft = 0)
+                      AND (r.IsUnofficial IS NULL OR r.IsUnofficial = 0)
+                      AND EXISTS (
+                          SELECT 1
+                          FROM t_report_member rm
+                          INNER JOIN t_schedule_member smx
+                            ON smx.PersonID = rm.PersonID
+                           AND smx.ScheduleID = s.ScheduleID
+                          WHERE rm.ReportID = r.ReportID
+                      )
+                    ORDER BY r.ReportID DESC
+                    LIMIT 1
+                )
+            ) AS ReportID,
             GROUP_CONCAT(
                 DISTINCT CONCAT(m.FirstName, ' ', m.LastName)
                 ORDER BY m.LastName, m.FirstName
@@ -63,7 +99,13 @@ try {
                  sched.FirstName, sched.LastName, s.ReportID
         ORDER BY s.ActivityDate $dateOrder, s.ScheduleID $dateOrder
     ");
-    $stmt->execute([SCHEDULE_PWV_GROUP, $personId, $personId]);
+    $stmt->execute([
+        SCHEDULE_PWV_GROUP,
+        SCHEDULE_PWV_GROUP,
+        SCHEDULE_PWV_GROUP,
+        $personId,
+        $personId,
+    ]);
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     $schedules = array_map(static function (array $row): array {
