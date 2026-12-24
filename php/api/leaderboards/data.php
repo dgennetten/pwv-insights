@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/../activity-type.inc.php';
 
 define('LB_PWV_GROUP', 10);
 define('LB_TREE_ID_MIN', 1);
@@ -140,6 +141,12 @@ function lbMembers(PDO $db, ?string $start, ?string $end): array {
 
     // ── 1. Base stats from t_report_member JOIN t_report ─────────────────────
     // One row per (member, report) — no trail join so no row multiplication.
+    // LEFT JOIN lu_activity_type so orphan / not-yet-synced ActTypeIDs still count
+    // (e.g. Winter Maintenance Patrol the day CLRD adds it, before the next dump sync).
+    // Trail-work vs patrol hours: see activityTypeIsTrailWorkSql() — prefers IsTrailWork,
+    // falls back to ActTypeName containing "Maintenance" (Winter Maintenance Patrol, etc.).
+    $isTrailWork = activityTypeIsTrailWorkSql('at');
+    $isPatrolHrs = activityTypeIsPatrolHoursSql('at');
     $baseStmt = $db->prepare("
         SELECT
             rm.PersonID,
@@ -148,7 +155,7 @@ function lbMembers(PDO $db, ?string $start, ?string $end): array {
             COUNT(DISTINCT r.ReportID)                                                   AS patrolDays,
             COUNT(DISTINCT CASE WHEN r.ActMethodID IN (1,2) THEN r.ReportID END)         AS hikeDays,
             COUNT(DISTINCT CASE WHEN r.ActMethodID IN (3,4) THEN r.ReportID END)         AS stockDays,
-            COUNT(DISTINCT CASE WHEN at.IsTrailWork = 1 THEN r.ReportID END)             AS trailworkDays,
+            COUNT(DISTINCT CASE WHEN $isTrailWork = 1 THEN r.ReportID END)               AS trailworkDays,
             COUNT(DISTINCT CASE WHEN EXISTS (
                 SELECT 1 FROM lu_wksite_trail wt2
                 JOIN lu_trail lt2 ON lt2.TrailID = wt2.TrailID
@@ -165,7 +172,7 @@ function lbMembers(PDO $db, ?string $start, ?string $end): array {
                 END
             ), 1)                                                                         AS totalHours,
             ROUND(SUM(
-                CASE WHEN (at.IsTrailWork IS NULL OR at.IsTrailWork = 0) THEN
+                CASE WHEN $isPatrolHrs = 1 THEN
                     CASE
                         WHEN rm.TimeStarted IS NOT NULL AND rm.TimeEnded IS NOT NULL
                             THEN TIMESTAMPDIFF(MINUTE, rm.TimeStarted, rm.TimeEnded) / 60.0
@@ -178,7 +185,7 @@ function lbMembers(PDO $db, ?string $start, ?string $end): array {
         FROM t_report_member rm
         JOIN t_report r        ON r.ReportID  = rm.ReportID
         JOIN t_member m        ON m.PersonID  = rm.PersonID
-        JOIN lu_activity_type at ON at.ActTypeID = r.ActTypeID
+        LEFT JOIN lu_activity_type at ON at.ActTypeID = r.ActTypeID
         WHERE $w
         GROUP BY rm.PersonID, m.FirstName, m.LastName
         HAVING patrolDays > 0
@@ -306,7 +313,7 @@ function lbMembers(PDO $db, ?string $start, ?string $end): array {
             GROUP_CONCAT(DISTINCT at.ActTypeName ORDER BY at.ActTypeName SEPARATOR '|') AS typeNames
         FROM t_report_member rm
         JOIN t_report r         ON r.ReportID  = rm.ReportID
-        JOIN lu_activity_type at ON at.ActTypeID = r.ActTypeID
+        LEFT JOIN lu_activity_type at ON at.ActTypeID = r.ActTypeID
         WHERE $w
         GROUP BY rm.PersonID
     ");

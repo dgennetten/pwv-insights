@@ -12,6 +12,8 @@ export interface PatrolEntry {
   reportId: number;
   date: string;           // ISO date string (YYYY-MM-DD)
   memberName: string;
+  /** lu_activity_type.ActTypeName when resolved (e.g. Winter Patrol); null if unknown. */
+  activityType?: string | null;
   hikersSeen: number;
   hikersContacted: number;
 }

@@ -1,6 +1,8 @@
 export interface Report {
   reportId: number
   activityDate: string
+  /** lu_activity_type.ActTypeName when resolved (e.g. Winter Patrol); null if unknown. */
+  activityType: string | null
   writerName: string | null
   otherMembers: string[]
   hikersSeen: number
