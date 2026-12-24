@@ -2,16 +2,23 @@
   RewriteEngine On
   RewriteBase /
 
-  # Chrome only offers PWA install on a secure origin. HTTP currently serves
-  # the app with 200, which fails installability with not-from-secure-origin.
+  # Leave ACME and other /.well-known/ URLs untouched. THE_REQUEST is the
+  # original client request line, so this still matches after an internal
+  # rewrite to index.html or missing.html. [L] also skips the SPA fallback,
+  # so a missing challenge file stays a 404 instead of becoming the app shell.
+  RewriteCond %{THE_REQUEST} "^[A-Z]+[[:space:]]/+\.well-known([/?[:space:]]|$)" [NC]
+  RewriteRule ^ - [L]
+
+  # Redirect only the original HTTP request. Internal rewrites set
+  # REDIRECT_STATUS, so a later pass cannot 301 /index.html or /missing.html.
   RewriteCond %{HTTPS} !=on
-  RewriteCond %{REQUEST_URI} !^/\.well-known/
-  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
-  
+  RewriteCond %{ENV:REDIRECT_STATUS} ^$
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L,QSA]
+
   # Don't rewrite if the request is for a real file or directory
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
-  
+
   # Rewrite all requests to index.html for client-side routing
   RewriteRule ^ index.html [QSA,L]
 </IfModule>
