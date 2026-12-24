@@ -5,10 +5,15 @@ import { registerSW } from "virtual:pwa-register";
 import { router } from "./router";
 import { AuthProvider } from "./contexts/AuthContext";
 import { getStoredTheme, applyTheme } from "./lib/theme";
+import { captureInstallPrompt } from "./lib/installPrompt";
+import { InstallAppBanner } from "./components/shell/InstallAppBanner";
 import "@fontsource-variable/inter/index.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "./index.css";
+
+// Capture beforeinstallprompt before React mounts so a late listener cannot miss it.
+captureInstallPrompt();
 
 // Precache the app shell so all routes (esp. /data-logger) open offline.
 // Enhanced update detection: check for updates on page visibility changes
@@ -89,6 +94,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <AuthProvider>
       <RouterProvider router={router} />
+      <InstallAppBanner />
     </AuthProvider>
   </StrictMode>,
 );
