@@ -1,4 +1,5 @@
 export { AppShell } from './AppShell'
+export { InstallAppBanner } from './InstallAppBanner'
 export { MainNav } from './MainNav'
 export { UserMenu } from './UserMenu'
 export { WalkingBoots } from './WalkingBoots'

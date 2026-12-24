@@ -1,6 +1,12 @@
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
+
+  # Chrome only offers PWA install on a secure origin. HTTP currently serves
+  # the app with 200, which fails installability with not-from-secure-origin.
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
   
   # Don't rewrite if the request is for a real file or directory
   RewriteCond %{REQUEST_FILENAME} !-f
