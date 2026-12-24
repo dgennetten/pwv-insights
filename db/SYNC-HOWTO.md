@@ -35,7 +35,9 @@ What it does each run:
    history (schedules are purged when filed; report `ScheduleID` is unused upstream).
    The backfill reconstructs links from date / trail / roster / report writer and writes
    both columns. Dump upserts **null-preserve** those columns so the next nightly sync
-   does not wipe them. My Schedule Completed uses the same matcher at read time even
+   does not wipe them. The preserved side is table-qualified (`t_schedule`.`ReportID`,
+   `t_report`.`ScheduleID`) so the `t_schedule` `INSERT … SELECT` from `_dump_schedule`
+   stays unambiguous. My Schedule Completed uses the same matcher at read time even
    before a backfill runs.
 5. Logs all output to `/home/dgennetten/db-repair/cron.log` on DreamHost.
 
@@ -88,6 +90,7 @@ Common failure causes:
 | Script exits before DB step | `.db-credentials` missing on DreamHost | Create `~/db-repair/db/.db-credentials` |
 | DB unchanged after run | Dump filename same as cached copy | Normal — remote hasn't posted a new dump yet |
 | Report in dump but not in DB | Script errored during apply step | Check cron.log for MySQL errors; re-run manually |
+| `ERROR 1052: Column 'ReportID' in field list is ambiguous` | Nightly `t_schedule` upsert is `INSERT … SELECT` from `_dump_schedule`; a bare `ReportID` in `ON DUPLICATE KEY UPDATE` matches both tables | Deploy a `generate-repair-sql.sh` that qualifies preserved columns as `` `t_schedule`.`ReportID` ``, then re-run `pull-and-repair.sh` |
 | Report not in dump | Filed after the dump was taken | Will appear after tomorrow's cron run |
 
 ---
