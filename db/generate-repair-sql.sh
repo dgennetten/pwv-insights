@@ -111,18 +111,30 @@ get_pk_columns() {
 # $1: comma-separated column names
 # $2: pipe-separated names to exclude (typically PKs + DreamHost-only columns)
 # $3: pipe-separated names to null-preserve:
-#     col = COALESCE(NULLIF(VALUES(col),0), col) so empty dump values don't wipe
-#     locally reconstructed schedule↔report links.
+#     col = COALESCE(NULLIF(VALUES(col),0), `table`.col) so empty dump values
+#     don't wipe locally reconstructed schedule↔report links.
+# $4: target table name. Required when $3 is set: INSERT ... SELECT upserts
+#     (t_schedule FROM _dump_schedule) put the source table in scope, so a
+#     bare preserved column is ambiguous (MySQL ERROR 1052). Qualifying with
+#     the target table is valid on MySQL 8.0 and MariaDB 10.x. VALUES() is
+#     deprecated in MySQL 8.0.20+ but still works and is kept for MariaDB.
 build_dup_update() {
   local cols="$1"
   local exclude="${2:-}"
   local null_preserve="${3:-}"
+  local table="${4:-}"
   local result=""
+  local existing
   IFS=',' read -ra arr <<< "$cols"
   for col in "${arr[@]}"; do
     [[ "|${exclude}|" == *"|${col}|"* ]] && continue
     if [[ "|${null_preserve}|" == *"|${col}|"* ]]; then
-      result="${result:+$result,}\`${col}\`=COALESCE(NULLIF(VALUES(\`${col}\`),0), \`${col}\`)"
+      if [[ -z "$table" ]]; then
+        echo "ERROR: build_dup_update needs a target table to qualify null-preserve column $col" >&2
+        exit 1
+      fi
+      existing="\`${table}\`.\`${col}\`"
+      result="${result:+$result,}\`${col}\`=COALESCE(NULLIF(VALUES(\`${col}\`),0), ${existing})"
     else
       result="${result:+$result,}\`${col}\`=VALUES(\`${col}\`)"
     fi
@@ -158,7 +170,7 @@ emit_upsert() {
   col_list=$(echo "$cols" | sed "s/,/\`,\`/g; s/^/\`/; s/$/\`/")
 
   local upd
-  upd=$(build_dup_update "$cols" "$exclude" "$null_preserve")
+  upd=$(build_dup_update "$cols" "$exclude" "$null_preserve" "$table")
 
   if [[ -z "$upd" ]]; then
     echo "-- WARNING: No update columns for $table — using INSERT IGNORE"
@@ -304,8 +316,8 @@ MG_SQL
   # the accumulated history.  This does neither.)
   if grep -q "^CREATE TABLE \`t_schedule\`" "$DUMP"; then
     # Preserve locally backfilled ReportID when the dump still has NULL/0.
-    sched_upd=$(build_dup_update "$(get_columns t_schedule)" "ScheduleID" "ReportID")
-    smem_upd=$(build_dup_update "$(get_columns t_schedule_member)" "ScheduleID|PersonID")
+    sched_upd=$(build_dup_update "$(get_columns t_schedule)" "ScheduleID" "ReportID" "t_schedule")
+    smem_upd=$(build_dup_update "$(get_columns t_schedule_member)" "ScheduleID|PersonID" "" "t_schedule_member")
     echo "DROP TEMPORARY TABLE IF EXISTS \`_dump_schedule\`;"
     echo "DROP TEMPORARY TABLE IF EXISTS \`_dump_schedule_member\`;"
     echo "CREATE TEMPORARY TABLE \`_dump_schedule\` LIKE \`t_schedule\`;"
@@ -331,7 +343,13 @@ LEFT JOIN `_dump_schedule_member` dm
 WHERE dm.ScheduleID IS NULL;
 SCHED_SQL
     echo "INSERT INTO \`t_schedule\` SELECT * FROM \`_dump_schedule\` ON DUPLICATE KEY UPDATE ${sched_upd};"
-    echo "INSERT INTO \`t_schedule_member\` SELECT * FROM \`_dump_schedule_member\` ON DUPLICATE KEY UPDATE ${smem_upd};"
+    # t_schedule_member is often PK-only (ScheduleID, PersonID). An empty
+    # ON DUPLICATE KEY UPDATE list is a syntax error, so fall back to IGNORE.
+    if [[ -z "$smem_upd" ]]; then
+      echo "INSERT IGNORE INTO \`t_schedule_member\` SELECT * FROM \`_dump_schedule_member\`;"
+    else
+      echo "INSERT INTO \`t_schedule_member\` SELECT * FROM \`_dump_schedule_member\` ON DUPLICATE KEY UPDATE ${smem_upd};"
+    fi
     echo "DROP TEMPORARY TABLE \`_dump_schedule\`;"
     echo "DROP TEMPORARY TABLE \`_dump_schedule_member\`;"
     echo "COMMIT;"
