@@ -1,21 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
-import { trailPaths } from '../../data/trailPaths'
+import { flightRoutes, type FlightRoute } from '../../lib/flightRoutes'
 import type { Trail } from '../../types/trails'
 
 const VIEWER_ORIGIN = 'https://play.latlas.lol'
-const LILY_MOUNTAIN = 165
 
-type FlightTrail = Pick<Trail, 'wksiteId' | 'name' | 'area' | 'lengthMiles'>
+type FlightTrail = Pick<Trail, 'wksiteId' | 'name' | 'area'>
 
 export function TrailFlyover({ trail }: { trail: FlightTrail }) {
   const [open, setOpen] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
 
-  // Only this single-segment route has been checked against the viewer's terrain.
-  if (trail.wksiteId !== LILY_MOUNTAIN) return null
-  const paths = trailPaths[trail.wksiteId]
-  if (paths?.length !== 1 || paths[0].length < 2) return null
+  const routes = useMemo(() => flightRoutes(trail.wksiteId ?? -1), [trail.wksiteId])
+  const [selection, setSelection] = useState(0)
+  if (!routes.length) return null
 
   return (
     <>
@@ -52,14 +50,28 @@ export function TrailFlyover({ trail }: { trail: FlightTrail }) {
               <X className="w-4 h-4" strokeWidth={1.5} />
             </button>
           </div>
-          {open && <FlightViewer trail={trail} coordinates={paths[0]} />}
+          {routes.length > 1 && (
+            <label className="flex items-center gap-3 px-4 py-2 text-xs text-stone-600 dark:text-stone-300">
+              Route
+              <select
+                className="min-w-0 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 p-1.5"
+                value={selection}
+                onChange={e => setSelection(Number(e.target.value))}
+              >
+                {routes.map(({ label, miles }, i) => (
+                  <option key={label} value={i}>{label} · {miles.toFixed(2)} mi</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {open && <FlightViewer key={selection} trail={trail} route={routes[selection]} />}
         </div>
       </dialog>
     </>
   )
 }
 
-function FlightViewer({ trail, coordinates }: { trail: FlightTrail; coordinates: [number, number][] }) {
+function FlightViewer({ trail, route }: { trail: FlightTrail; route: FlightRoute }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
 
@@ -81,7 +93,8 @@ function FlightViewer({ trail, coordinates }: { trail: FlightTrail; coordinates:
 
   function sendRoute() {
     // Only map geometry and public labels cross origins. Never send the Trail object.
-    const { wksiteId, name, area, lengthMiles } = trail
+    const { wksiteId, name, area } = trail
+    const { miles: lengthMiles, coordinates } = route
     frame.current?.contentWindow?.postMessage({
       type: 'pwv:flight', wksiteId, name, area, lengthMiles, coordinates,
     }, VIEWER_ORIGIN)
@@ -98,7 +111,7 @@ function FlightViewer({ trail, coordinates }: { trail: FlightTrail; coordinates:
         <iframe
           ref={frame}
           title={`${trail.name} 3D flyover`}
-          src={`${VIEWER_ORIGIN}/pwv/ride/`}
+          src={`${VIEWER_ORIGIN}/pwv/routes/`}
           onLoad={sendRoute}
           allowFullScreen
           referrerPolicy="no-referrer"
