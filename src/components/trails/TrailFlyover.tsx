@@ -57,9 +57,9 @@ export function TrailFlyover({ trail }: { trail: FlightTrail }) {
               type="button"
               aria-label="Close balloon ride"
               onClick={() => dialog.current?.close()}
-              className="p-1.5 rounded-lg text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
             >
-              <X className="w-4 h-4" strokeWidth={1.5} />
+              <X className="w-5 h-5" strokeWidth={1.5} />
             </button>
           </div>
           {open && <FlightViewer trail={trail} coordinates={paths[0]} />}
