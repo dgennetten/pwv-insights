@@ -24,3 +24,26 @@ body,
   font-family: var(--font-body);
 }
 
+/* Attention pill on the Lily Mountain Balloon ride button */
+@keyframes pwv-new-badge-pulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgb(16 185 129 / 0.45);
+  }
+  50% {
+    transform: scale(1.08);
+    box-shadow: 0 0 0 5px rgb(16 185 129 / 0);
+  }
+}
+
+.pwv-new-badge {
+  transform-origin: center;
+  animation: pwv-new-badge-pulse 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pwv-new-badge {
+    animation: none;
+  }
+}
+
