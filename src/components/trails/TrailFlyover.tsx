@@ -19,21 +19,31 @@ export function TrailFlyover({ trail }: { trail: FlightTrail }) {
 
   return (
     <>
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        onClick={() => {
-          dialog.current?.showModal()
-          setOpen(true)
-        }}
-        className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-md bg-stone-50 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors"
-      >
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="w-3.5 h-3.5 text-red-600 dark:text-red-400" fill="currentColor">
-          <path d="M12 1a8 8 0 0 0-8 8c0 3 3 6.5 5 9h6c2-2.5 5-6 5-9a8 8 0 0 0-8-8ZM9 19.5h6l-.5 3h-5z" />
-          <path d="M12 2q-6 6-1 15m1-15q6 6 1 15" fill="none" stroke="white" strokeWidth="1.5" />
-        </svg>
-        Balloon ride
-      </button>
+      {/* Extra padding keeps the overlapping NEW pill inside this wrap item on narrow phones. */}
+      <span className="relative inline-flex shrink-0 pt-1.5 pr-2 -mt-1.5">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label="Balloon ride, new"
+          onClick={() => {
+            dialog.current?.showModal()
+            setOpen(true)
+          }}
+          className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-md bg-stone-50 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="w-3.5 h-3.5 text-red-600 dark:text-red-400" fill="currentColor">
+            <path d="M12 1a8 8 0 0 0-8 8c0 3 3 6.5 5 9h6c2-2.5 5-6 5-9a8 8 0 0 0-8-8ZM9 19.5h6l-.5 3h-5z" />
+            <path d="M12 2q-6 6-1 15m1-15q6 6 1 15" fill="none" stroke="white" strokeWidth="1.5" />
+          </svg>
+          Balloon ride
+        </button>
+        <span
+          aria-hidden="true"
+          className="pwv-new-badge pointer-events-none absolute top-0 right-0 z-10 inline-flex items-center rounded-full bg-emerald-500 px-1.5 py-px text-[9px] font-bold leading-none tracking-wider text-white shadow-sm ring-2 ring-white dark:bg-emerald-400 dark:text-emerald-950 dark:ring-stone-900"
+        >
+          NEW
+        </span>
+      </span>
       <dialog
         ref={dialog}
         aria-label={`${trail.name} balloon ride`}
