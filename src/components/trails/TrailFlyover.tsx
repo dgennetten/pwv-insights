@@ -39,7 +39,7 @@ export function TrailFlyover({ trail }: { trail: FlightTrail }) {
         </button>
         <span
           aria-hidden="true"
-          className="pwv-new-badge pointer-events-none absolute top-0 right-0 z-10 inline-flex items-center rounded-full bg-emerald-500 px-1.5 py-px text-[9px] font-bold leading-none tracking-wider text-white shadow-sm ring-2 ring-white dark:bg-emerald-400 dark:text-emerald-950 dark:ring-stone-900"
+          className="pwv-new-badge pointer-events-none absolute top-0 right-0 z-10 inline-flex items-center rounded-full bg-orange-500 px-1.5 py-px text-[9px] font-bold leading-none tracking-wider text-stone-950 shadow-sm ring-2 ring-white dark:bg-orange-400 dark:text-stone-950 dark:ring-stone-900"
         >
           NEW
         </span>
@@ -57,9 +57,9 @@ export function TrailFlyover({ trail }: { trail: FlightTrail }) {
               type="button"
               aria-label="Close balloon ride"
               onClick={() => dialog.current?.close()}
-              className="p-1.5 rounded-lg text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
             >
-              <X className="w-4 h-4" strokeWidth={1.5} />
+              <X className="w-5 h-5" strokeWidth={1.5} />
             </button>
           </div>
           {open && <FlightViewer trail={trail} coordinates={paths[0]} />}

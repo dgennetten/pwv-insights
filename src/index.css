@@ -28,11 +28,11 @@ body,
 @keyframes pwv-new-badge-pulse {
   0%, 100% {
     transform: scale(1);
-    box-shadow: 0 0 0 0 rgb(16 185 129 / 0.45);
+    box-shadow: 0 0 0 0 rgb(249 115 22 / 0.5);
   }
   50% {
     transform: scale(1.08);
-    box-shadow: 0 0 0 5px rgb(16 185 129 / 0);
+    box-shadow: 0 0 0 5px rgb(249 115 22 / 0);
   }
 }
 
