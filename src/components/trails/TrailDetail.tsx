@@ -4,6 +4,7 @@ import { ArrowLeft, Leaf, AlertTriangle, Footprints, PersonStanding, Lock, Map, 
 import { memberLinkUrl } from '../../lib/memberLink'
 import type { Trail, Difficulty, TreeSizeBreakdown } from '../../types/trails'
 import { trailMetadata } from '../../data/trailMetadata'
+import { TrailFlyover } from './TrailFlyover'
 import { TrailAISummary } from './TrailAISummary'
 import { OfflineMapButton } from '../OfflineMapButton'
 
@@ -401,6 +402,7 @@ export function TrailDetail({ trail, isAuthenticated = false, onBack, onSignInPr
                   PDF
                 </a>
               )}
+              <TrailFlyover key={trail.wksiteId} trail={trail} />
               {trail.wilderness && (
                 <span className="flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
                   <Leaf className="w-3 h-3" /> Wilderness
